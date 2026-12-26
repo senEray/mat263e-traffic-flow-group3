@@ -1,0 +1,2159 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MAT263E Learning Station — 2×3 Grid Traffic Flow & Route-Balance Analysis (v5)</title>
+  <style>
+    /* =========================================================================
+       DESIGN TOKENS & BASE STYLES (100% Offline, Zero External Dependencies)
+       ========================================================================= */
+    :root {
+      --navy-950: #09192b;
+      --navy-900: #0f2540;
+      --navy-800: #17365c;
+      --navy-700: #1f487a;
+      --blue-600: #2563eb;
+      --blue-500: #3b82f6;
+      --blue-100: #dbeafe;
+      --blue-50: #eff6ff;
+      --slate-900: #0f172a;
+      --slate-800: #1e293b;
+      --slate-700: #334155;
+      --slate-600: #475569;
+      --slate-500: #64748b;
+      --slate-400: #94a3b8;
+      --slate-300: #cbd5e1;
+      --slate-200: #e2e8f0;
+      --slate-100: #f1f5f9;
+      --slate-50: #f8fafc;
+      --emerald-600: #059669;
+      --emerald-100: #d1fae5;
+      --emerald-50: #ecfdf5;
+      --amber-600: #d97706;
+      --amber-100: #fef3c7;
+      --amber-50: #fffbeb;
+      --red-600: #dc2626;
+      --red-100: #fee2e2;
+      --red-50: #fef2f2;
+      --crimson-700: #be123c;
+      --radius-lg: 14px;
+      --radius-md: 10px;
+      --radius-sm: 6px;
+      --shadow-sm: 0 1px 3px rgba(15, 23, 42, 0.08), 0 1px 2px rgba(15, 23, 42, 0.04);
+      --shadow-md: 0 4px 14px rgba(15, 23, 42, 0.10);
+      --font-sans: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      --font-mono: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+
+    body {
+      font-family: var(--font-sans);
+      background: var(--slate-100);
+      color: var(--slate-800);
+      line-height: 1.5;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+    }
+
+    /* Header */
+    header {
+      background: linear-gradient(135deg, var(--navy-950) 0%, var(--navy-900) 60%, var(--navy-800) 100%);
+      color: #fff;
+      border-bottom: 1px solid rgba(255,255,255,0.08);
+      box-shadow: var(--shadow-md);
+    }
+    .header-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      padding: 14px 20px;
+    }
+    .header-top {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+    .badge-row {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      text-transform: uppercase;
+      color: #93c5fd;
+    }
+    .badge-pill {
+      background: rgba(59, 130, 246, 0.25);
+      border: 1px solid rgba(147, 197, 253, 0.35);
+      color: #eff6ff;
+      padding: 2px 9px;
+      border-radius: 999px;
+    }
+    header h1 {
+      font-size: clamp(18px, 2.2vw, 24px);
+      font-weight: 700;
+      letter-spacing: -0.015em;
+      margin-top: 4px;
+    }
+    .btn-lo {
+      background: rgba(255,255,255,0.10);
+      border: 1px solid rgba(255,255,255,0.22);
+      color: #fff;
+      padding: 8px 14px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-lo:hover { background: rgba(255,255,255,0.18); }
+
+    .lo-strip {
+      display: none;
+      margin-top: 10px;
+      padding: 14px 16px;
+      background: rgba(9, 25, 43, 0.55);
+      border: 1px solid rgba(147, 197, 253, 0.25);
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      color: #e2e8f0;
+      grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+      gap: 14px;
+    }
+    .lo-strip.open { display: grid; }
+    .lo-strip h4 {
+      font-size: 11px;
+      text-transform: uppercase;
+      letter-spacing: 0.06em;
+      color: #93c5fd;
+      margin-bottom: 4px;
+    }
+
+    /* Main Container */
+    main {
+      max-width: 1320px;
+      width: 100%;
+      margin: 0 auto;
+      padding: 20px;
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      gap: 20px;
+    }
+
+    /* Cards */
+    .card {
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-lg);
+      box-shadow: var(--shadow-sm);
+      padding: 18px 20px;
+    }
+    .card-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      margin-bottom: 14px;
+      padding-bottom: 10px;
+      border-bottom: 1px solid var(--slate-100);
+    }
+    .card-title {
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy-900);
+    }
+    .card-sub {
+      font-size: 12px;
+      color: var(--slate-500);
+      margin-top: 2px;
+    }
+
+    /* Top 2-Column Interactive Grid */
+    .top-grid {
+      display: grid;
+      grid-template-columns: 1.2fr 1fr;
+      gap: 20px;
+      align-items: start;
+    }
+    @media (max-width: 1024px) {
+      .top-grid { grid-template-columns: 1fr; }
+    }
+
+    /* SVG Network Container */
+    .svg-wrap {
+      background: #0b1626;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--navy-800);
+      padding: 10px;
+      overflow: hidden;
+    }
+    .svg-wrap svg {
+      width: 100%;
+      height: auto;
+      display: block;
+    }
+    .legend-bar {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 12px;
+      margin-top: 12px;
+      font-size: 11px;
+      color: var(--slate-600);
+    }
+    .legend-item {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      font-weight: 500;
+    }
+    .dot {
+      width: 10px;
+      height: 10px;
+      border-radius: 50%;
+      display: inline-block;
+    }
+
+    /* Pulsing animation for negative one-way flow */
+    @keyframes pulseCrimson {
+      0%, 100% { opacity: 1; stroke-width: 6.5; }
+      50% { opacity: 0.45; stroke-width: 9; }
+    }
+    .pulse-violation {
+      animation: pulseCrimson 0.9s infinite ease-in-out;
+    }
+
+    /* Presets */
+    .preset-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .preset-btn {
+      text-align: left;
+      padding: 9px 11px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--slate-200);
+      background: var(--slate-50);
+      color: var(--slate-700);
+      cursor: pointer;
+      transition: all 0.15s;
+      font-family: var(--font-sans);
+    }
+    .preset-btn:hover { border-color: var(--blue-500); background: var(--blue-50); }
+    .preset-btn.active {
+      background: var(--navy-900);
+      color: #fff;
+      border-color: var(--navy-900);
+      box-shadow: var(--shadow-sm);
+    }
+    .preset-btn .p-title { font-size: 12px; font-weight: 700; display: block; }
+    .preset-btn .p-tag {
+      font-size: 10px;
+      font-family: var(--font-mono);
+      opacity: 0.85;
+      display: block;
+      margin-top: 2px;
+    }
+
+    /* Sliders */
+    .slider-group {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+    .slider-item {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 7px 12px;
+    }
+    .slider-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 6px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--slate-700);
+    }
+    .slider-val {
+      font-family: var(--font-mono);
+      font-weight: 700;
+      color: var(--navy-900);
+      background: #fff;
+      border: 1px solid var(--slate-200);
+      padding: 2px 8px;
+      border-radius: var(--radius-sm);
+    }
+    input[type="range"] {
+      width: 100%;
+      accent-color: var(--blue-600);
+      cursor: pointer;
+    }
+    .slider-scale {
+      display: flex;
+      justify-content: space-between;
+      font-size: 10px;
+      font-family: var(--font-mono);
+      color: var(--slate-400);
+      margin-top: 2px;
+    }
+
+    /* Alert Banner */
+    .alert-banner {
+      padding: 11px 14px;
+      border-radius: var(--radius-md);
+      font-size: 12px;
+      line-height: 1.45;
+      margin-bottom: 14px;
+      border: 1px solid transparent;
+    }
+    .alert-ok { background: var(--emerald-50); border-color: #a7f3d0; color: #065f46; }
+    .alert-warn { background: var(--amber-50); border-color: #fde68a; color: #92400e; }
+    .alert-err { background: var(--red-50); border-color: #fecaca; color: #991b1b; }
+
+    /* Tables */
+    .table-wrap { overflow-x: auto; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 12px;
+    }
+    th {
+      text-align: left;
+      font-size: 10px;
+      text-transform: uppercase;
+      letter-spacing: 0.05em;
+      color: var(--slate-500);
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--slate-200);
+    }
+    td {
+      padding: 7px 6px;
+      border-bottom: 1px solid var(--slate-100);
+      vertical-align: middle;
+    }
+    .mono { font-family: var(--font-mono); }
+    .num { text-align: right; font-family: var(--font-mono); font-weight: 600; }
+
+    .util-bar-bg {
+      width: 68px;
+      height: 7px;
+      background: var(--slate-200);
+      border-radius: 999px;
+      overflow: hidden;
+      display: inline-block;
+      vertical-align: middle;
+    }
+    .util-bar-fill {
+      height: 100%;
+      border-radius: 999px;
+      transition: width 0.2s ease;
+    }
+    .status-pill {
+      display: inline-block;
+      padding: 2px 7px;
+      border-radius: 999px;
+      font-size: 10px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+    .st-ok { background: var(--emerald-100); color: #065f46; }
+    .st-warn { background: var(--amber-100); color: #92400e; }
+    .st-over { background: var(--red-100); color: #991b1b; }
+    .st-neg { background: #ffe4e6; color: #9f1239; border: 1px solid #fda4af; }
+    .st-blue { background: var(--blue-100); color: var(--navy-800); }
+
+    /* Tabbed Workbench */
+    .tabs-nav {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+      border-bottom: 2px solid var(--slate-200);
+      padding-bottom: 10px;
+      margin-bottom: 18px;
+    }
+    .tab-btn {
+      padding: 9px 15px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--slate-200);
+      background: var(--slate-50);
+      color: var(--slate-700);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .tab-btn:hover { background: var(--blue-50); border-color: var(--blue-500); color: var(--navy-900); }
+    .tab-btn.active {
+      background: var(--navy-900);
+      color: #fff;
+      border-color: var(--navy-900);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* Metrics Grid */
+    .metrics-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .metric-card {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 11px 13px;
+    }
+    .metric-label {
+      font-size: 10px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--slate-500);
+    }
+    .metric-value {
+      font-family: var(--font-mono);
+      font-size: 15px;
+      font-weight: 700;
+      color: var(--navy-900);
+      margin-top: 3px;
+    }
+    .metric-note {
+      font-size: 10px;
+      color: var(--slate-500);
+      margin-top: 2px;
+    }
+
+    /* Keep maths symbols as written: uppercasing turns rho into P and alpha into A */
+    .metric-label, .keep-case th { text-transform: none; font-size: 11px; }
+
+    /* Matrix Table */
+    .matrix-toggle {
+      display: inline-flex;
+      background: var(--slate-100);
+      padding: 3px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--slate-200);
+      gap: 4px;
+    }
+    .matrix-toggle button {
+      border: none;
+      background: transparent;
+      padding: 6px 12px;
+      border-radius: 7px;
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--slate-600);
+      cursor: pointer;
+    }
+    .matrix-toggle button.active {
+      background: var(--navy-900);
+      color: #fff;
+    }
+    .mat-table th, .mat-table td {
+      text-align: center;
+      font-family: var(--font-mono);
+      font-size: 12px;
+      padding: 6px 8px;
+    }
+    .mat-table td.eq-lbl {
+      text-align: left;
+      font-family: var(--font-sans);
+      font-weight: 600;
+      color: var(--slate-600);
+      white-space: nowrap;
+    }
+    .cell-diag { background: var(--blue-50); color: var(--blue-600); font-weight: 700; border-radius: 4px; }
+    .cell-zero-diag { background: var(--red-100); color: var(--red-600); font-weight: 700; border: 1px solid #fca5a5; border-radius: 4px; }
+    .cell-zero { color: var(--slate-300); }
+    .cell-b { border-left: 2px solid var(--slate-300); font-weight: 700; color: var(--navy-900); background: var(--slate-50); }
+
+    /* Two-column subgrid inside tabs */
+    .sub-grid-2 {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 18px;
+    }
+    @media (max-width: 900px) {
+      .sub-grid-2 { grid-template-columns: 1fr; }
+    }
+
+    .info-box {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-left: 4px solid var(--navy-800);
+      border-radius: var(--radius-md);
+      padding: 13px 15px;
+      font-size: 12.5px;
+      color: var(--slate-700);
+    }
+    .info-box h4 {
+      font-size: 13px;
+      color: var(--navy-900);
+      margin-bottom: 6px;
+    }
+    .info-box ul, .info-box ol { padding-left: 18px; }
+    .info-box li { margin-bottom: 4px; }
+
+    /* Chart Wrap */
+    .chart-box {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 12px;
+    }
+
+    /* Hands-on Challenges & Quiz */
+    .challenge-tabs {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .chal-card-btn {
+      text-align: left;
+      padding: 12px 14px;
+      border-radius: var(--radius-md);
+      border: 1px solid var(--slate-200);
+      background: var(--slate-50);
+      cursor: pointer;
+      transition: all 0.15s;
+    }
+    .chal-card-btn.active {
+      border: 2px solid var(--blue-600);
+      background: var(--blue-50);
+    }
+    .radio-opt {
+      display: flex;
+      align-items: flex-start;
+      gap: 10px;
+      padding: 10px 12px;
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      margin-bottom: 8px;
+      cursor: pointer;
+      background: #fff;
+      font-size: 13px;
+    }
+    .radio-opt:hover { background: var(--slate-50); }
+    .btn-primary {
+      background: var(--navy-900);
+      color: #fff;
+      border: none;
+      padding: 10px 18px;
+      border-radius: var(--radius-md);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: background 0.15s;
+    }
+    .btn-primary:hover { background: var(--navy-700); }
+
+    .concept-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(260px, 1fr));
+      gap: 12px;
+      margin-bottom: 20px;
+    }
+    .concept-card {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 12px 14px;
+      font-size: 12.5px;
+    }
+    .concept-card strong {
+      display: block;
+      color: var(--navy-900);
+      margin-bottom: 4px;
+      font-size: 13px;
+    }
+
+    /* Motivation line under the title */
+    .intro-line {
+      margin-top: 8px;
+      font-size: 13px;
+      line-height: 1.45;
+      color: #e2e8f0;
+    }
+    .intro-line strong { color: #fff; }
+
+    /* Tab 1: list of the seven equations */
+    .eq-list {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 4px 22px;
+      list-style: none;
+    }
+    .info-box ol.eq-list { padding-left: 0; }
+    .eq-list .mono { color: var(--navy-900); font-weight: 600; }
+
+    /* Reference details the group still has to fill in */
+    .todo-mark {
+      background: #fde047;
+      color: #713f12;
+      font-weight: 700;
+      padding: 1px 6px;
+      border-radius: 4px;
+    }
+
+    /* Tab 6 Section Headings & Delivery Mode Grid */
+    .sec-title {
+      font-size: 14px;
+      font-weight: 700;
+      color: var(--navy-900);
+      margin: 18px 0 8px;
+    }
+    .sec-title:first-child { margin-top: 0; }
+    .modes-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    .mode-pill-card {
+      background: var(--slate-50);
+      border: 1px solid var(--slate-200);
+      border-radius: var(--radius-md);
+      padding: 10px 12px;
+      font-size: 12px;
+    }
+    .mode-pill-card strong {
+      display: block;
+      color: var(--navy-900);
+      margin-top: 5px;
+      font-size: 12.5px;
+    }
+    .ref-list {
+      padding-left: 20px;
+      font-size: 12.5px;
+      color: var(--slate-700);
+    }
+    .ref-list li {
+      margin-bottom: 6px;
+      line-height: 1.5;
+    }
+    .total-row td {
+      font-weight: 700;
+      background: var(--slate-50);
+      border-top: 2px solid var(--slate-200);
+      color: var(--navy-900);
+    }
+
+    footer {
+      background: #fff;
+      border-top: 1px solid var(--slate-200);
+      padding: 14px 20px;
+      font-size: 12px;
+      color: var(--slate-500);
+    }
+    .footer-inner {
+      max-width: 1320px;
+      margin: 0 auto;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      gap: 8px;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- ==================== HEADER ==================== -->
+  <header>
+    <div class="header-inner">
+      <div class="header-top">
+        <div>
+          <div class="badge-row">
+            <span>Istanbul Technical University (ITU)</span>
+            <span>&bull;</span>
+            <span>MAT263E Computational Linear Algebra</span>
+            <span class="badge-pill">Group 3</span>
+          </div>
+          <h1>MAT263E Learning Station &mdash; 2&times;3 Grid Traffic Flow &amp; Route-Balance Analysis</h1>
+        </div>
+        <button class="btn-lo" id="btn-toggle-lo" onclick="toggleLO()">
+          Learning Objective &amp; Outcome &#9662;
+        </button>
+      </div>
+      <p class="intro-line">A city cannot put a sensor on every road. Here you find the traffic on seven roads from one sensor and one assumption about drivers, and catch impossible answers. <strong>Start with the grid below, then follow Tabs 1&ndash;6.</strong></p>
+
+      <!-- Expandable LObj & LO Strip (Open by Default) -->
+      <div class="lo-strip open" id="lo-strip">
+        <div>
+          <h4>Learning Objective (LObj)</h4>
+          <p>Understand how conservation laws, measurements and equation ordering determine whether a traffic system is solvable, physically valid and suitable for iteration.</p>
+        </div>
+        <div>
+          <h4>Learning Outcome (LO)</h4>
+          <p>Given <em>Q</em>, &alpha; and <em>s</em>, students will compute <em>x</em><sub>6</sub>, confirm ||<em>Ax &minus; b</em>||<sub>&infin;</sub> &lt; 10<sup>&minus;8</sup>, and correctly classify one-way feasibility and Jacobi convergence in at least <strong>3 of 4</strong> cases (measured by the Exit Check in Tab 5).</p>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- ==================== MAIN WORKSPACE ==================== -->
+  <main>
+
+    <!-- TOP 2-COLUMN INTERACTIVE SECTION -->
+    <div class="top-grid">
+
+      <!-- LEFT: INTERACTIVE 2x3 URBAN GRID SVG -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">2&times;3 Urban Grid Network (6 Intersections, 7 Road Segments)</div>
+            <div class="card-sub">Outer thick corridors: two-way Main Boulevards (Cap 750). Inner street x<sub>6</sub>: one-way A2 &rarr; B2 (Cap 300, must be &ge; 0). Travel times are illustrative; &alpha; is an assumed preference, not derived from them.</div>
+          </div>
+          <span id="svg-status-pill" class="status-pill st-ok">All Links Balanced</span>
+        </div>
+
+        <div class="svg-wrap">
+          <svg id="grid-svg" viewBox="0 0 780 390" role="img" aria-label="2x3 Urban Grid Traffic Network">
+            <defs>
+              <!-- Arrowheads -->
+              <marker id="arr-ok" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#10b981" />
+              </marker>
+              <marker id="arr-warn" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#f59e0b" />
+              </marker>
+              <marker id="arr-over" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5.5" markerHeight="5.5" orient="auto-start-reverse">
+                <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#ef4444" />
+              </marker>
+              <marker id="arr-neg" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+                <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#f43f5e" />
+              </marker>
+              <marker id="arr-in" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#34d399" />
+              </marker>
+              <marker id="arr-out" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto">
+                <path d="M 0 1.2 L 10 5 L 0 8.8 z" fill="#f87171" />
+              </marker>
+            </defs>
+
+            <!-- External Inflow Q -> A1 -->
+            <line x1="18" y1="88" x2="86" y2="88" stroke="#34d399" stroke-width="3.5" marker-end="url(#arr-in)" />
+            <rect x="14" y="46" width="84" height="26" rx="6" fill="#064e3b" stroke="#34d399" stroke-width="1.2" />
+            <text id="svg-Q-in" x="56" y="63" text-anchor="middle" fill="#a7f3d0" font-family="monospace" font-size="11.5" font-weight="700">Q: 1000</text>
+
+            <!-- External Outflow B3 -> Exit -->
+            <line x1="694" y1="302" x2="760" y2="302" stroke="#f87171" stroke-width="3.5" marker-end="url(#arr-out)" />
+            <rect x="682" y="320" width="84" height="26" rx="6" fill="#7f1d1d" stroke="#f87171" stroke-width="1.2" />
+            <text id="svg-Q-out" x="724" y="337" text-anchor="middle" fill="#fecaca" font-family="monospace" font-size="11.5" font-weight="700">Q: 1000</text>
+
+            <!-- ROAD EDGES (Paths for both stroke and animateMotion) -->
+            <!-- x1: A1(130,88) <-> A2(390,88) -->
+            <path id="path-x1" d="M 168 88 L 352 88" stroke="#10b981" stroke-width="6" fill="none" marker-start="url(#arr-ok)" marker-end="url(#arr-ok)" />
+            <!-- x2: A2(390,88) <-> A3(650,88) -->
+            <path id="path-x2" d="M 428 88 L 612 88" stroke="#10b981" stroke-width="5" fill="none" marker-start="url(#arr-ok)" marker-end="url(#arr-ok)" />
+            <!-- x3: B1(130,302) <-> B2(390,302) -->
+            <path id="path-x3" d="M 168 302 L 352 302" stroke="#10b981" stroke-width="5" fill="none" marker-start="url(#arr-ok)" marker-end="url(#arr-ok)" />
+            <!-- x4: B2(390,302) <-> B3(650,302) -->
+            <path id="path-x4" d="M 428 302 L 612 302" stroke="#10b981" stroke-width="6" fill="none" marker-start="url(#arr-ok)" marker-end="url(#arr-ok)" />
+            <!-- x5: A1(130,88) <-> B1(130,302) -->
+            <path id="path-x5" d="M 130 124 L 130 266" stroke="#10b981" stroke-width="5" fill="none" marker-start="url(#arr-ok)" marker-end="url(#arr-ok)" />
+            <!-- x6: A2(390,88) -> B2(390,302) ONE-WAY INNER STREET -->
+            <path id="path-x6" d="M 390 124 L 390 266" stroke="#10b981" stroke-width="3.5" fill="none" marker-end="url(#arr-ok)" />
+            <!-- x7: A3(650,88) <-> B3(650,302) -->
+            <path id="path-x7" d="M 650 124 L 650 266" stroke="#10b981" stroke-width="5" fill="none" marker-start="url(#arr-ok)" marker-end="url(#arr-ok)" />
+
+            <!-- Animated Flow Dots -->
+            <g id="flow-dots-layer">
+              <circle r="3.5" fill="#ffffff" opacity="0.9"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#path-x1"/></animateMotion></circle>
+              <circle r="3.5" fill="#ffffff" opacity="0.9"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#path-x2"/></animateMotion></circle>
+              <circle r="3.5" fill="#ffffff" opacity="0.9"><animateMotion dur="2.6s" repeatCount="indefinite"><mpath href="#path-x3"/></animateMotion></circle>
+              <circle r="3.5" fill="#ffffff" opacity="0.9"><animateMotion dur="2.2s" repeatCount="indefinite"><mpath href="#path-x4"/></animateMotion></circle>
+              <circle r="3.5" fill="#ffffff" opacity="0.9"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#path-x5"/></animateMotion></circle>
+              <circle id="dot-x6" r="3.2" fill="#ffffff" opacity="0.9"><animateMotion dur="3.0s" repeatCount="indefinite"><mpath href="#path-x6"/></animateMotion></circle>
+              <circle r="3.5" fill="#ffffff" opacity="0.9"><animateMotion dur="2.4s" repeatCount="indefinite"><mpath href="#path-x7"/></animateMotion></circle>
+            </g>
+
+            <!-- EDGE LABELS -->
+            <!-- x1 -->
+            <g transform="translate(202, 26)">
+              <rect id="card-x1" width="116" height="44" rx="7" fill="#111c30" stroke="#10b981" stroke-width="1.4" />
+              <text id="lbl-x1-v" x="58" y="16" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="11.5" font-weight="700">x1: 600.0</text>
+              <text id="lbl-x1-u" x="58" y="29" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10">80.0% | 300m/1.5m</text>
+              <text x="58" y="40" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="8.5">Main Blvd (↔)</text>
+            </g>
+            <!-- x2 -->
+            <g transform="translate(462, 26)">
+              <rect id="card-x2" width="116" height="44" rx="7" fill="#111c30" stroke="#10b981" stroke-width="1.4" />
+              <text id="lbl-x2-v" x="58" y="16" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="11.5" font-weight="700">x2: 450.0</text>
+              <text id="lbl-x2-u" x="58" y="29" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10">60.0% | 300m/1.5m</text>
+              <text x="58" y="40" text-anchor="middle" fill="#93c5fd" font-family="sans-serif" font-size="8.5">Sensor s (↔)</text>
+            </g>
+            <!-- x3 -->
+            <g transform="translate(202, 320)">
+              <rect id="card-x3" width="116" height="44" rx="7" fill="#111c30" stroke="#10b981" stroke-width="1.4" />
+              <text id="lbl-x3-v" x="58" y="16" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="11.5" font-weight="700">x3: 400.0</text>
+              <text id="lbl-x3-u" x="58" y="29" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10">53.3% | 300m/1.5m</text>
+              <text x="58" y="40" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="8.5">Main Blvd (↔)</text>
+            </g>
+            <!-- x4 -->
+            <g transform="translate(462, 320)">
+              <rect id="card-x4" width="116" height="44" rx="7" fill="#111c30" stroke="#10b981" stroke-width="1.4" />
+              <text id="lbl-x4-v" x="58" y="16" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="11.5" font-weight="700">x4: 550.0</text>
+              <text id="lbl-x4-u" x="58" y="29" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10">73.3% | 300m/1.5m</text>
+              <text x="58" y="40" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="8.5">Main Blvd (↔)</text>
+            </g>
+            <!-- x5 -->
+            <g transform="translate(12, 173)">
+              <rect id="card-x5" width="108" height="44" rx="7" fill="#111c30" stroke="#10b981" stroke-width="1.4" />
+              <text id="lbl-x5-v" x="54" y="16" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="11.5" font-weight="700">x5: 400.0</text>
+              <text id="lbl-x5-u" x="54" y="29" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10">53.3% | 250m/1.2m</text>
+              <text x="54" y="40" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="8.5">Main Blvd (↕)</text>
+            </g>
+            <!-- x6 -->
+            <g transform="translate(404, 170)">
+              <rect id="card-x6" width="128" height="50" rx="7" fill="#111c30" stroke="#10b981" stroke-width="1.6" />
+              <text id="lbl-x6-v" x="64" y="17" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="11.5" font-weight="700">x6: 150.0</text>
+              <text id="lbl-x6-u" x="64" y="31" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10">50.0% | 250m/1.8m</text>
+              <text id="lbl-x6-t" x="64" y="43" text-anchor="middle" fill="#cbd5e1" font-family="sans-serif" font-size="8.5" font-weight="600">One-Way Street (↓ ≥ 0)</text>
+            </g>
+            <!-- x7 -->
+            <g transform="translate(662, 173)">
+              <rect id="card-x7" width="108" height="44" rx="7" fill="#111c30" stroke="#10b981" stroke-width="1.4" />
+              <text id="lbl-x7-v" x="54" y="16" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="11.5" font-weight="700">x7: 450.0</text>
+              <text id="lbl-x7-u" x="54" y="29" text-anchor="middle" fill="#34d399" font-family="monospace" font-size="10">60.0% | 250m/1.2m</text>
+              <text x="54" y="40" text-anchor="middle" fill="#94a3b8" font-family="sans-serif" font-size="8.5">Main Blvd (↕)</text>
+            </g>
+
+            <!-- NODES -->
+            <!-- A1 (Origin - Green Box) -->
+            <g transform="translate(130, 88)">
+              <rect x="-34" y="-26" width="68" height="52" rx="10" fill="#065f46" stroke="#34d399" stroke-width="2.5" />
+              <text y="-3" text-anchor="middle" fill="#ffffff" font-weight="700" font-size="14">A1</text>
+              <text y="13" text-anchor="middle" fill="#a7f3d0" font-size="9.5" font-weight="600">ORIGIN</text>
+            </g>
+            <!-- A2 -->
+            <g transform="translate(390, 88)">
+              <circle r="27" fill="#1e293b" stroke="#94a3b8" stroke-width="2.2" />
+              <text y="5" text-anchor="middle" fill="#ffffff" font-weight="700" font-size="14">A2</text>
+            </g>
+            <!-- A3 -->
+            <g transform="translate(650, 88)">
+              <circle r="27" fill="#1e293b" stroke="#94a3b8" stroke-width="2.2" />
+              <text y="5" text-anchor="middle" fill="#ffffff" font-weight="700" font-size="14">A3</text>
+            </g>
+            <!-- B1 -->
+            <g transform="translate(130, 302)">
+              <circle r="27" fill="#1e293b" stroke="#94a3b8" stroke-width="2.2" />
+              <text y="5" text-anchor="middle" fill="#ffffff" font-weight="700" font-size="14">B1</text>
+            </g>
+            <!-- B2 -->
+            <g transform="translate(390, 302)">
+              <circle r="27" fill="#1e293b" stroke="#94a3b8" stroke-width="2.2" />
+              <text y="5" text-anchor="middle" fill="#ffffff" font-weight="700" font-size="14">B2</text>
+            </g>
+            <!-- B3 (Destination - Red Box) -->
+            <g transform="translate(650, 302)">
+              <rect x="-36" y="-26" width="72" height="52" rx="10" fill="#991b1b" stroke="#f87171" stroke-width="2.5" />
+              <text y="-3" text-anchor="middle" fill="#ffffff" font-weight="700" font-size="14">B3</text>
+              <text y="13" text-anchor="middle" fill="#fecaca" font-size="9.5" font-weight="600">DEST.</text>
+            </g>
+          </svg>
+        </div>
+
+        <div class="legend-bar">
+          <span class="legend-item"><span class="dot" style="background:#10b981;"></span>Balanced (&lt;85%)</span>
+          <span class="legend-item"><span class="dot" style="background:#f59e0b;"></span>Near Cap (85&ndash;100%)</span>
+          <span class="legend-item"><span class="dot" style="background:#ef4444;"></span>Congested (&gt;100%)</span>
+          <span class="legend-item"><span class="dot" style="background:#f43f5e;"></span>One-Way Violation (x<sub>6</sub> &lt; 0)</span>
+        </div>
+
+        <div class="info-box" style="margin-top:14px;">
+          <h4>Model Constraints and Limitations</h4>
+          <ul>
+            <li><strong>Steady state:</strong> At every intersection, inflow equals outflow. Queues, signals and changes over time are not modeled.</li>
+            <li><strong>Single entry and exit:</strong> All demand Q enters at A1 and leaves at B3. There are no other sources, parking or side exits.</li>
+            <li><strong>Net flows:</strong> Each two-way road has one variable, so it shows net flow, not the traffic in each direction separately.</li>
+            <li><strong>One-way rule:</strong> x<sub>6</sub> &ge; 0 is required. The linear system does not enforce it, so we check it after solving.</li>
+            <li><strong>Capacity:</strong> 750 veh/h on boulevards and 300 veh/h on x<sub>6</sub>. These limits are also checked afterwards; drivers do not reroute when a road is full.</li>
+            <li><strong>Assumed data:</strong> s and &alpha; are fixed, invented inputs. Travel times are illustrative and are not used in the solution.</li>
+          </ul>
+        </div>
+      </section>
+
+      <!-- RIGHT: CONTROLS, PRESETS & LIVE FLOW TABLE -->
+      <section class="card">
+        <div class="card-header">
+          <div>
+            <div class="card-title">Scenario Presets &amp; Parameter Controls</div>
+            <div class="card-sub">Adjust Q, &alpha;, and sensor <em>s</em> to test congestion, feasibility, and convergence.</div>
+          </div>
+        </div>
+
+        <!-- 5 Preset Scenario Buttons -->
+        <div class="preset-grid" id="preset-grid"></div>
+
+        <!-- Live Sliders -->
+        <div class="slider-group">
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="sl-Q">Total Inflow / Outflow <span class="mono">Q</span> (veh/h)</label>
+              <span id="val-Q" class="slider-val">1000</span>
+            </div>
+            <input id="sl-Q" type="range" min="400" max="1600" step="50" value="1000" />
+            <div class="slider-scale"><span>400</span><span>1000 (Base)</span><span>1600</span></div>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="sl-alpha">Route-Split Ratio at A1 <span class="mono">&alpha;</span> (x<sub>1</sub> = &alpha;Q)</label>
+              <span id="val-alpha" class="slider-val">0.60</span>
+            </div>
+            <input id="sl-alpha" type="range" min="0.20" max="0.85" step="0.05" value="0.60" />
+            <div class="slider-scale"><span>0.20</span><span style="color:#d97706;font-weight:700;">0.50 (Iter. threshold, this equation order)</span><span>0.85</span></div>
+          </div>
+
+          <div class="slider-item">
+            <div class="slider-head">
+              <label for="sl-S2">Sensor Reading <span class="mono"><em>s</em></span> on A2&ndash;A3 (veh/h)</label>
+              <span id="val-S2" class="slider-val">450</span>
+            </div>
+            <input id="sl-S2" type="range" min="0" max="900" step="5" value="450" />
+            <div class="slider-scale"><span>0</span><span>450 (Base)</span><span>900</span></div>
+          </div>
+        </div>
+
+        <!-- Physical Feasibility Alert Banner -->
+        <div id="feasibility-banner" class="alert-banner alert-ok"></div>
+
+        <!-- Live Flow Summary Table -->
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Road</th>
+                <th>Type</th>
+                <th style="text-align:right;">Flow</th>
+                <th style="text-align:right;">Cap</th>
+                <th>Utilization</th>
+                <th style="text-align:right;">Status</th>
+              </tr>
+            </thead>
+            <tbody id="flow-tbody"></tbody>
+          </table>
+        </div>
+      </section>
+    </div>
+
+    <!-- ==================== TABBED ANALYSIS WORKBENCH (6 TABS) ==================== -->
+    <section class="card">
+      <div class="tabs-nav">
+        <button class="tab-btn active" data-tab="t1" onclick="switchTab('t1')">1. Matrix &amp; PA=LU Verification</button>
+        <button class="tab-btn" data-tab="t2" onclick="switchTab('t2')">2. Direct vs. Iterative Comparison</button>
+        <button class="tab-btn" data-tab="t3" onclick="switchTab('t3')">3. Hands-on Activity (P&rarr;C&rarr;C&rarr;I)</button>
+        <button class="tab-btn" data-tab="t5" onclick="switchTab('t5')">4. Traffic Scenario Interpretation</button>
+        <button class="tab-btn" data-tab="t4" onclick="switchTab('t4')">5. MAT263E Connections &amp; Quick Quiz</button>
+        <button class="tab-btn" data-tab="t6" onclick="switchTab('t6')">6. Project Info &amp; Discussion</button>
+      </div>
+
+      <!-- TAB 1: MATRIX & PA=LU VERIFICATION -->
+      <div id="t1" class="tab-panel active">
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">||Ax &minus; b||<sub>&infin;</sub></div>
+            <div id="m-res" class="metric-value">0.00e+0</div>
+            <div class="metric-note">Residual norm</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">||PA &minus; LU||<sub>&infin;</sub></div>
+            <div id="m-lu" class="metric-value">0.00e+0</div>
+            <div class="metric-note">Factorization error</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">GEPP: ||x<sub>GE</sub> &minus; x<sub>LU</sub>||<sub>&infin;</sub></div>
+            <div id="m-ge" class="metric-value">0.00e+0</div>
+            <div id="m-ge-note" class="metric-note">on [A<sub>raw</sub> | b]</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">rank(A) &amp; det(A)</div>
+            <div id="m-rank-det" class="metric-value">7 | 1.0000</div>
+            <div class="metric-note">Nonsingular &forall;&alpha;</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">cond<sub>&infin;</sub>(A<sub>ord</sub>)</div>
+            <div id="m-cond" class="metric-value">15.00</div>
+            <div class="metric-note">||A||<sub>&infin;</sub>&middot;||A<sup>&minus;1</sup>||<sub>&infin;</sub></div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Node B3 Check</div>
+            <div id="m-b3" class="metric-value">0.00e+0</div>
+            <div class="metric-note">|x<sub>4</sub> + x<sub>7</sub> &minus; Q| (redundant equation)</div>
+          </div>
+        </div>
+
+        <div class="info-box" style="margin-bottom:16px;">
+          <h4>The Seven Equations (order of A<sub>raw</sub>)</h4>
+          <ol class="eq-list">
+            <li>1. Node A1: <span class="mono">x<sub>1</sub> + x<sub>5</sub> = Q</span></li>
+            <li>2. Node A2: <span class="mono">x<sub>1</sub> &minus; x<sub>2</sub> &minus; x<sub>6</sub> = 0</span></li>
+            <li>3. Node A3: <span class="mono">x<sub>2</sub> &minus; x<sub>7</sub> = 0</span></li>
+            <li>4. Node B1: <span class="mono">&minus;x<sub>3</sub> + x<sub>5</sub> = 0</span></li>
+            <li>5. Node B2: <span class="mono">x<sub>3</sub> &minus; x<sub>4</sub> + x<sub>6</sub> = 0</span></li>
+            <li>6. Sensor: <span class="mono">x<sub>2</sub> = s</span></li>
+            <li>7. Route split: <span class="mono">(1 &minus; &alpha;)x<sub>1</sub> &minus; &alpha;x<sub>5</sub> = 0</span></li>
+          </ol>
+        </div>
+
+        <div class="sub-grid-2">
+          <div>
+            <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+              <strong style="font-size:13px;color:var(--navy-900);">Live Coefficient Matrix A(&alpha;) &amp; Vector b</strong>
+              <div class="matrix-toggle">
+                <button id="btn-mat-ord" class="active" onclick="setMatrixView('ord')">Reordered (A<sub>ord</sub>)</button>
+                <button id="btn-mat-raw" onclick="setMatrixView('raw')">Raw Node-First (A<sub>raw</sub>)</button>
+              </div>
+            </div>
+            <div class="table-wrap" style="border:1px solid var(--slate-200);border-radius:10px;padding:6px;">
+              <table class="mat-table" id="matrix-table"></table>
+            </div>
+            <p id="matrix-note" style="font-size:11.5px;color:var(--slate-600);margin-top:8px;"></p>
+          </div>
+
+          <div class="info-box">
+            <h4>Why These Methods?</h4>
+            <ul>
+              <li><strong>Gaussian Elimination with Partial Pivoting (GEPP):</strong> Works directly on [<em>A</em><sub>raw</sub> | <em>b</em>]. Pivoting is <em>needed</em> here and keeps the multipliers bounded. It gives the same flows as PA = LU (see the GEPP value above).</li>
+              <li><strong>PA = LU:</strong> The flows shown on this page use <em>A</em><sub>ord</sub>, where the reordering already gives safe pivots, so <em>P = I</em> (no row swaps). The factors are stored, so a new demand vector <em>b</em> (e.g., Rush-Hour) is solved in <em>O(n<sup>2</sup>)</em> without factoring <em>A</em> again.</li>
+              <li><strong>Why Naive GE fails on A<sub>raw</sub>:</strong> Elimination without row interchanges reaches a zero pivot at step 3. (Jacobi and Gauss-Seidel fail at once, because they divide by the zero diagonal entries in rows 3&ndash;7.)</li>
+              <li><strong>Why Cholesky is NOT applicable:</strong> Cholesky factorization requires a Symmetric Positive Definite (SPD) matrix (<em>A = A<sup>T</sup></em> and all eigenvalues &gt; 0). Here <em>A &ne; A<sup>T</sup></em>.</li>
+              <li><strong>Linear Dependence of B3:</strong> With the signs used in <em>A</em><sub>raw</sub>, the signed combination A1 &minus; A2 &minus; A3 &minus; B1 &minus; B2 gives <em>x</em><sub>4</sub> + <em>x</em><sub>7</sub> = <em>Q</em>. B3 is therefore dependent and left out of <em>A</em>. We use it only as a redundant consistency check on the arithmetic.</li>
+            </ul>
+          </div>
+        </div>
+
+        <div class="info-box" style="margin-top:16px;">
+          <h4>Why Do We Add Two Extra Pieces of Data (s and &alpha;)?</h4>
+          <ul>
+            <li><strong>Not enough equations:</strong> There are 7 unknown road flows (x<sub>1</sub>&ndash;x<sub>7</sub>) and 6 intersections, so conservation of flow gives 6 equations. Only 5 are independent, because total inflow equals total outflow (both Q) and the B3 equation follows from the other five.</li>
+            <li><strong>Two degrees of freedom:</strong> 7 unknowns &minus; rank 5 = 2. Without more information there are infinitely many solutions. Physically, the grid has two blocks (loops), and conservation alone cannot tell how traffic is shared around them.</li>
+            <li><strong>Sensor reading (equation 6):</strong> x<sub>2</sub> = s. We assume a sensor on road A2&ndash;A3 (base case s = 450 veh/h).</li>
+            <li><strong>Route split (equation 7):</strong> x<sub>1</sub> = &alpha;Q, written as (1 &minus; &alpha;)x<sub>1</sub> &minus; &alpha;x<sub>5</sub> = 0. We assume how drivers divide at A1 (base case &alpha; = 0.60).</li>
+            <li><strong>Why these two work:</strong> They add independent information, so rank(A) becomes 7 and the solution is unique. Not every pair would: for example, measuring x<sub>1</sub> and also setting the split at A1 would describe the same thing twice.</li>
+            <li><strong>Limitation:</strong> s and &alpha; are invented values for this study, not field measurements. The results are only as realistic as these two assumptions.</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- TAB 2: DIRECT VS. ITERATIVE COMPARISON -->
+      <div id="t2" class="tab-panel">
+        <div id="iter-banner" class="alert-banner alert-ok"></div>
+
+        <div class="metrics-grid">
+          <div class="metric-card">
+            <div class="metric-label">&rho;(T<sub>J</sub>) Exact</div>
+            <div id="m-rho-j" class="metric-value">0.8165</div>
+            <div class="metric-note">&radic;((1&minus;&alpha;)/&alpha;)</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">&rho;(T<sub>GS</sub>) Exact</div>
+            <div id="m-rho-gs" class="metric-value">0.6667</div>
+            <div class="metric-note">(1&minus;&alpha;)/&alpha;</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Jacobi Iterations</div>
+            <div id="m-it-j" class="metric-value" style="color:var(--blue-600);">&mdash;</div>
+            <div class="metric-note">tol = 10<sup>&minus;10</sup>, max 1000</div>
+          </div>
+          <div class="metric-card">
+            <div class="metric-label">Gauss-Seidel Iters</div>
+            <div id="m-it-gs" class="metric-value" style="color:var(--emerald-600);">&mdash;</div>
+            <div class="metric-note">~2&times; faster when &rho; &lt; 1</div>
+          </div>
+
+        </div>
+
+        <div class="chart-box">
+          <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;margin-bottom:8px;font-size:12px;">
+            <strong style="color:var(--navy-900);">Error Decay: log<sub>10</sub>(||x<sup>(k)</sup> &minus; x*||<sub>&infin;</sub>) vs. Iteration k (on A<sub>ord</sub>)</strong>
+            <div style="display:flex;gap:14px;font-weight:600;">
+              <span style="color:#2563eb;">&mdash; Jacobi</span>
+              <span style="color:#059669;">&mdash; Gauss-Seidel</span>
+              <span style="color:#64748b;">--- Tol (10<sup>&minus;10</sup>)</span>
+            </div>
+          </div>
+          <svg id="conv-svg" viewBox="0 0 760 240" style="width:100%;height:auto;display:block;"></svg>
+        </div>
+      </div>
+
+      <!-- TAB 3: HANDS-ON ACTIVITY (P -> C -> C -> I) -->
+      <div id="t3" class="tab-panel">
+        <div class="challenge-tabs">
+          <button class="chal-card-btn active" id="cbtn-1" onclick="selectChallenge(1)">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--blue-600);">Challenge 1</div>
+            <div style="font-size:13px;font-weight:700;color:var(--navy-900);margin-top:2px;">Side-Street Closure (x<sub>6</sub> removed)</div>
+          </button>
+          <button class="chal-card-btn" id="cbtn-2" onclick="selectChallenge(2)">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--slate-500);">Challenge 2</div>
+            <div style="font-size:13px;font-weight:700;color:var(--navy-900);margin-top:2px;">Inconsistent Sensor (<em>s</em> = 650)</div>
+          </button>
+          <button class="chal-card-btn" id="cbtn-3" onclick="selectChallenge(3)">
+            <div style="font-size:10px;font-weight:700;text-transform:uppercase;color:var(--slate-500);">Challenge 3</div>
+            <div style="font-size:13px;font-weight:700;color:var(--navy-900);margin-top:2px;">Route-Split Shift (&alpha; = 0.40)</div>
+          </button>
+        </div>
+        <div id="challenge-body" class="card" style="background:var(--slate-50);"></div>
+      </div>
+
+      <!-- TAB 4: TRAFFIC SCENARIO INTERPRETATION -->
+      <div id="t5" class="tab-panel">
+        <h3 style="font-size:14px;color:var(--navy-900);margin-bottom:6px;">Scenario Comparison (veh/h)</h3>
+        <p style="font-size:12.5px;color:var(--slate-600);margin-bottom:10px;">Red: over capacity or negative. Orange: at least 85% of capacity. Capacity is 750, except x<sub>6</sub> (300). * In scenario 2, s is not an input: x<sub>6</sub> is removed, and 600 is the sensor reading that the closed network predicts.</p>
+        <div class="table-wrap" style="margin-bottom:18px;">
+          <table class="keep-case">
+            <thead>
+              <tr>
+                <th>Scenario</th><th>Q</th><th>&alpha;</th><th>s</th>
+                <th style="text-align:right;">x<sub>1</sub></th>
+                <th style="text-align:right;">x<sub>2</sub></th>
+                <th style="text-align:right;">x<sub>3</sub></th>
+                <th style="text-align:right;">x<sub>4</sub></th>
+                <th style="text-align:right;">x<sub>5</sub></th>
+                <th style="text-align:right;">x<sub>6</sub></th>
+                <th style="text-align:right;">x<sub>7</sub></th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr><td>1. Baseline</td><td>1000</td><td>0.60</td><td>450</td><td style="text-align:right;">600</td><td style="text-align:right;">450</td><td style="text-align:right;">400</td><td style="text-align:right;">550</td><td style="text-align:right;">400</td><td style="text-align:right;">150</td><td style="text-align:right;">450</td></tr>
+              <tr><td>2. Side-Street Closure</td><td>1000</td><td>0.60</td><td>600*</td><td style="text-align:right;">600</td><td style="text-align:right;">600</td><td style="text-align:right;">400</td><td style="text-align:right;">400</td><td style="text-align:right;">400</td><td style="text-align:right;">0</td><td style="text-align:right;">600</td></tr>
+              <tr><td>3. Rush-Hour +30%</td><td>1300</td><td>0.60</td><td>585</td><td style="text-align:right;color:var(--red-600);font-weight:700;">780</td><td style="text-align:right;">585</td><td style="text-align:right;">520</td><td style="text-align:right;color:#d97706;font-weight:700;">715</td><td style="text-align:right;">520</td><td style="text-align:right;">195</td><td style="text-align:right;">585</td></tr>
+              <tr><td>4. Inconsistent Sensor</td><td>1000</td><td>0.60</td><td>650</td><td style="text-align:right;">600</td><td style="text-align:right;color:#d97706;font-weight:700;">650</td><td style="text-align:right;">400</td><td style="text-align:right;">350</td><td style="text-align:right;">400</td><td style="text-align:right;color:var(--red-600);font-weight:700;">-50</td><td style="text-align:right;color:#d97706;font-weight:700;">650</td></tr>
+              <tr><td>5. Split Shift</td><td>1000</td><td>0.40</td><td>300</td><td style="text-align:right;">400</td><td style="text-align:right;">300</td><td style="text-align:right;">600</td><td style="text-align:right;color:#d97706;font-weight:700;">700</td><td style="text-align:right;">600</td><td style="text-align:right;">100</td><td style="text-align:right;">300</td></tr>
+            </tbody>
+          </table>
+        </div>
+
+        <div class="concept-grid">
+          <div class="concept-card">
+            <strong>1. Baseline</strong>
+            <span class="status-pill st-ok">Feasible, balanced</span>
+            <p style="margin:8px 0 0;"><b>Observation:</b> All flows are non-negative and within capacity. The busiest road is x<sub>1</sub> = 600 (80%).</p>
+            <p style="margin:6px 0 0;"><b>Interpretation:</b> This is the reference case. The one-way street carries 150 veh/h (50%), and &rho;(T<sub>J</sub>) = 0.816, so both iterative methods converge.</p>
+            <p style="margin:6px 0 0;"><b>Decision:</b> No intervention needed.</p>
+          </div>
+          <div class="concept-card">
+            <strong>2. Side-Street Closure</strong>
+            <span class="status-pill st-ok">Feasible, x<sub>6</sub> = 0</span>
+            <p style="margin:8px 0 0;"><b>Observation:</b> x<sub>6</sub> drops from 150 to 0. x<sub>2</sub> and x<sub>7</sub> rise to 600 (80%); x<sub>4</sub> falls to 400.</p>
+            <p style="margin:6px 0 0;"><b>Interpretation:</b> Without x<sub>6</sub>, the five node equations and the route split form a 6&times;6 system with rank 6, so no sensor is needed. All A1&rarr;A2 traffic now continues along A2&rarr;A3&rarr;B3.</p>
+            <p style="margin:6px 0 0;"><b>Decision:</b> The closure can be absorbed at this demand. The A2&ndash;A3 sensor should read about 600; if it does not, check the closure and &alpha;.</p>
+          </div>
+          <div class="concept-card">
+            <strong>3. Rush-Hour +30%</strong>
+            <span class="status-pill st-over">Congested</span>
+            <p style="margin:8px 0 0;"><b>Observation:</b> x<sub>1</sub> = 780 (104%) exceeds capacity and x<sub>4</sub> = 715 (95.3%) is near it.</p>
+            <p style="margin:6px 0 0;"><b>Interpretation:</b> The solution is physically valid (no negative flow) but not operationally acceptable. Only b changes, so the same PA = LU factors can be reused.</p>
+            <p style="margin:6px 0 0;"><b>Decision:</b> With s held at 585, choosing &alpha; between 0.45 and 0.577 (e.g. 0.55) removes the overload on x<sub>1</sub>. x<sub>4</sub> = Q &minus; s stays at 715.</p>
+          </div>
+          <div class="concept-card">
+            <strong>4. Inconsistent Sensor</strong>
+            <span class="status-pill st-neg">Infeasible</span>
+            <p style="margin:8px 0 0;"><b>Observation:</b> x<sub>6</sub> = &minus;50 veh/h on a one-way street.</p>
+            <p style="margin:6px 0 0;"><b>Interpretation:</b> The linear system still has a unique solution and a tiny residual, but it is not a real traffic state. Feasibility requires s &le; &alpha;Q = 600.</p>
+            <p style="margin:6px 0 0;"><b>Decision:</b> Do not use these flows. Check the sensor, then Q, &alpha; and the one-way assumption.</p>
+          </div>
+          <div class="concept-card">
+            <strong>5. Split Shift</strong>
+            <span class="status-pill st-warn">Near capacity</span>
+            <p style="margin:8px 0 0;"><b>Observation:</b> x<sub>4</sub> = 700 (93.3%) and x<sub>3</sub> = x<sub>5</sub> = 600 (80%). x<sub>6</sub> = 100.</p>
+            <p style="margin:6px 0 0;"><b>Interpretation:</b> Lowering &alpha; to 0.40 moves load to the B corridor. &rho;(T<sub>J</sub>) = 1.225 and &rho;(T<sub>GS</sub>) = 1.5, so Jacobi and Gauss-Seidel diverge, while PA = LU still solves it.</p>
+            <p style="margin:6px 0 0;"><b>Decision:</b> Use the direct solver. Watch B2&ndash;B3: it has only 50 veh/h of spare capacity.</p>
+          </div>
+        </div>
+
+        <div class="info-box">
+          <h4>Overall Conclusion</h4>
+          <p>Three separate questions must be answered for every scenario: is the system <b>solvable</b> (full rank, yes in all five), is the solution <b>physically valid</b> (fails in scenario 4), and is it <b>within capacity</b> (fails in scenario 3). Iterative convergence (fails in scenario 5) is a property of the method and equation order, not of the traffic itself.</p>
+        </div>
+      </div>
+
+      <!-- TAB 5: MAT263E CONNECTIONS & QUICK QUIZ -->
+      <div id="t4" class="tab-panel">
+        <h3 style="font-size:14px;color:var(--navy-900);margin-bottom:10px;">How MAT263E Concepts Connect to This Traffic Network</h3>
+        <div class="concept-grid">
+          <div class="concept-card">
+            <strong>1. Linear Independence &amp; Rank</strong>
+            6 nodes yield only 5 independent conservation equations (B3 is redundant). Adding 1 sensor (<em>s</em>) and 1 route-split (&alpha;) gives full rank(<em>A</em>) = 7 and det(<em>A</em>) = 1.
+          </div>
+          <div class="concept-card">
+            <strong>2. Partial Pivoting (PA = LU)</strong>
+            Raw node-first ordering (<em>A</em><sub>raw</sub>) places 5 zeros on the diagonal. Row pivoting (<em>P</em>) avoids the zero pivot that stops naive elimination at step 3. In the reordered <em>A</em><sub>ord</sub>, no swaps are needed (<em>P = I</em>).
+          </div>
+          <div class="concept-card">
+            <strong>3. LU Factorization Reuse</strong>
+            During Rush-Hour Surge (+30% inflow), <em>A</em>(&alpha;) is unchanged. Reusing existing <em>P, L, U</em> factors solves for the new <em>b</em> in <em>O(n<sup>2</sup>)</em> instead of <em>O(n<sup>3</sup>)</em>.
+          </div>
+          <div class="concept-card">
+            <strong>4. Matrix Norms &amp; Conditioning</strong>
+            We verify ||<em>Ax &minus; b</em>||<sub>&infin;</sub> and ||<em>PA &minus; LU</em>||<sub>&infin;</sub>, and compute &kappa;<sub>&infin;</sub>(<em>A</em>) = 15.0, a small value, so input errors are not strongly amplified. Still, <em>x</em><sub>6</sub> = &alpha;<em>Q</em> &minus; <em>s</em> shifts one-for-one with the sensor: a 5% error in <em>s</em> = 450 changes <em>x</em><sub>6</sub> = 150 by 15%.
+          </div>
+          <div class="concept-card">
+            <strong>5. Spectral Radius &amp; Convergence</strong>
+            Even though <em>A</em><sub>ord</sub> is not strictly diagonally dominant, Jacobi &amp; Gauss-Seidel converge iff &rho;(<em>T</em>) &lt; 1 (&alpha; &gt; 0.5 for this equation order), with &rho;(<em>T</em><sub>GS</sub>) = &rho;(<em>T</em><sub>J</sub>)<sup>2</sup>.
+          </div>
+          <div class="concept-card">
+            <strong>6. Choosing a Method</strong>
+            GEPP and PA = LU solve the network for every &alpha; between 0 and 1. Jacobi and Gauss-Seidel need a spectral radius check first, and Cholesky needs a symmetric matrix, which ours is not (Tab 1).
+          </div>
+        </div>
+
+        <h3 style="font-size:14px;color:var(--navy-900);margin-bottom:10px;">Quick Conceptual Self-Check Quiz</h3>
+        <div id="quiz-container" style="display:flex;flex-direction:column;gap:12px;"></div>
+
+        <h3 style="font-size:14px;color:var(--navy-900);margin:20px 0 6px;">Exit Check: Learning Outcome (pass = 3 of 4)</h3>
+        <p style="font-size:12.5px;color:var(--slate-600);margin-bottom:10px;"><strong>Step 1:</strong> Work out each case by hand or in MATLAB and fill in the table. A case counts only if all three answers are correct. <strong>Step 2:</strong> Set the sliders to the same values, read the residual in Tab 1, and tick the box below.</p>
+        <div class="table-wrap">
+          <table class="keep-case">
+            <thead><tr><th>Case</th><th>Q</th><th>&alpha;</th><th>s</th><th>x<sub>6</sub> (veh/h)</th><th>One-way rule</th><th>Jacobi on A<sub>ord</sub></th><th>Result</th></tr></thead>
+            <tbody id="exit-tbody"></tbody>
+          </table>
+        </div>
+        <label class="radio-opt" style="margin:12px 0 0;" for="ex-res">
+          <input type="checkbox" id="ex-res" style="margin-top:3px;" />
+          <span>I set the sliders to these cases and confirmed in Tab 1 that ||<em>Ax &minus; b</em>||<sub>&infin;</sub> &lt; 10<sup>&minus;8</sup>.</span>
+        </label>
+        <button class="btn-primary" style="margin-top:12px;" onclick="checkExit()">Check My Answers</button>
+        <div id="exit-result" style="display:none;margin-top:12px;"></div>
+      </div>
+
+      <!-- TAB 6: PROJECT INFO, REFERENCES, AI USE & DISCUSSION QUESTIONS -->
+      <div id="t6" class="tab-panel">
+
+        <!-- Section A: Delivery Modes Overview -->
+        <h3 class="sec-title">A. Learning Station Delivery Modes (3 Compulsory + 4 Additional)</h3>
+        <div class="modes-grid">
+          <div class="mode-pill-card">
+            <span class="status-pill st-blue">Compulsory 1</span>
+            <strong>Presentation</strong>
+            <div style="color:var(--slate-600);margin-top:3px;">7-minute group talk on the problem, the model, the methods and the results.</div>
+          </div>
+          <div class="mode-pill-card">
+            <span class="status-pill st-blue">Compulsory 2</span>
+            <strong>Hands-on Activity</strong>
+            <div style="color:var(--slate-600);margin-top:3px;">Three Predict &rarr; Compute &rarr; Compare &rarr; Interpret challenges (Tab 3).</div>
+          </div>
+          <div class="mode-pill-card">
+            <span class="status-pill st-blue">Compulsory 3</span>
+            <strong>MATLAB Code</strong>
+            <div style="color:var(--slate-600);margin-top:3px;">GEPP and PA = LU solvers, residual checks, the 6&times;6 closure model and four figures.</div>
+          </div>
+          <div class="mode-pill-card">
+            <span class="status-pill st-ok">Additional 1</span>
+            <strong>Interactive Simulation / Application</strong>
+            <div style="color:var(--slate-600);margin-top:3px;">The 2&times;3 grid with live flows, residuals and convergence plots (top of the page, Tabs 1&ndash;2).</div>
+          </div>
+          <div class="mode-pill-card">
+            <span class="status-pill st-ok">Additional 2</span>
+            <strong>Case Study</strong>
+            <div style="color:var(--slate-600);margin-top:3px;">Five traffic scenarios, each with an observation, an interpretation and a decision (Tab 4).</div>
+          </div>
+          <div class="mode-pill-card">
+            <span class="status-pill st-ok">Additional 3</span>
+            <strong>Assessment / Quiz</strong>
+            <div style="color:var(--slate-600);margin-top:3px;">Three concept questions and the four-case Exit Check for the Learning Outcome (Tab 5).</div>
+          </div>
+          <div class="mode-pill-card">
+            <span class="status-pill st-ok">Additional 4</span>
+            <strong>Discussion</strong>
+            <div style="color:var(--slate-600);margin-top:3px;">Two questions with notes that close the station (end of Tab 6).</div>
+          </div>
+        </div>
+
+        <!-- Section B: Group Task Distribution Table -->
+        <h3 class="sec-title">B. Group Task Distribution</h3>
+        <div class="table-wrap" style="border:1px solid var(--slate-200);border-radius:10px;margin-bottom:18px;">
+          <table>
+            <thead>
+              <tr>
+                <th>Group Member</th>
+                <th>Main Responsibility</th>
+                <th>Specific Tasks</th>
+                <th>Contribution to LS / Presentation</th>
+                <th style="text-align:right;">Contribution (%)</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Eray &#350;en</strong></td>
+                <td>Computation &amp; LS Setup</td>
+                <td>MATLAB script and simulator, developed with AI support; final MATLAB run, residual checks and the four figures; creating and sharing the LS module.</td>
+                <td>LS: MATLAB Code, Simulation. Presentation: hands-on demo, results and verification.</td>
+                <td class="num">25%</td>
+              </tr>
+              <tr>
+                <td><strong>Selahattin Demiralp</strong></td>
+                <td>Mathematical Modeling &amp; Traffic Interpretation</td>
+                <td>Grid concept and model equations; why <em>s</em> and &alpha; are needed; scenario interpretations, road-closure model and limitations, prepared with AI support and reviewed.</td>
+                <td>LS: Case Study, model sections. Presentation: model, limitations and methods.</td>
+                <td class="num">25%</td>
+              </tr>
+              <tr>
+                <td><strong>Enes G&uuml;m&uuml;&#351;</strong></td>
+                <td>Learning Station Design &amp; Review</td>
+                <td>LObj/LO, hands-on activity, Exit Check and discussion questions, designed and revised with AI support; review of the MATLAB and HTML files; assembly on Connect LS.</td>
+                <td>LS: Hands-on Activity, Assessment, Discussion. Presentation: scenarios, conclusion and discussion.</td>
+                <td class="num">25%</td>
+              </tr>
+              <tr>
+                <td><strong>Rasul Mammadov</strong></td>
+                <td>Final Presentation &amp; Documentation</td>
+                <td>Presentation slides with figures and tables; references; AI-use declaration; final checklist.</td>
+                <td>LS: Presentation, References. Presentation: slide design, problem, aim and course connection.</td>
+                <td class="num">25%</td>
+              </tr>
+              <tr class="total-row">
+                <td colspan="4">Total</td>
+                <td class="num">100%</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Section C: AI-Use Declaration Table -->
+        <h3 class="sec-title">C. AI-Use Declaration</h3>
+        <div class="table-wrap" style="border:1px solid var(--slate-200);border-radius:10px;margin-bottom:18px;">
+          <table>
+            <thead>
+              <tr>
+                <th>AI Tool</th>
+                <th>Level of Use</th>
+                <th>Purpose</th>
+                <th>How the Output Was Checked / Verified</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td><strong>Google Gemini</strong></td>
+                <td><span class="status-pill st-warn">Moderate</span></td>
+                <td>Brainstorming 2&times;3 grid reduction, initial MATLAB solver &amp; simulator prototype, project organization.</td>
+                <td>We ran the code in MATLAB and checked the rank, the residual and the factorization error.</td>
+              </tr>
+              <tr>
+                <td><strong>Anthropic Claude</strong></td>
+                <td><span class="status-pill st-over">Extensive</span></td>
+                <td>Writing and revising large parts of the MATLAB code (GEPP solver, closure model, verification tests) and of this station (simulator code, hands-on activity, Exit Check, discussion questions, explanations); reviewing the mathematics and the presentation.</td>
+                <td>We derived the solution by hand (<em>x</em><sub>1</sub> = &alpha;<em>Q</em>, <em>x</em><sub>4</sub> = <em>Q</em> &minus; <em>s</em>, <em>x</em><sub>6</sub> = &alpha;<em>Q</em> &minus; <em>s</em>, &hellip;), ran the final script in MATLAB, and compared its flows and iteration counts with this station.</td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Section D: References -->
+        <h3 class="sec-title">D. References</h3>
+        <div class="info-box">
+          <ol class="ref-list">
+            <li>I. Hac&#305;nl&#305;yan and S. Ahmetolan, <em>MAT263E Computational Linear Algebra Lecture Notes &amp; Course Materials</em>, Istanbul Technical University, Fall 2026.</li>
+            <li>S. J. Leon, <em>Linear Algebra with Applications</em>, 10th ed., Pearson, 2020.</li>
+            <li>G. Strang, <em>Introduction to Linear Algebra</em>, 5th ed., Wellesley&ndash;Cambridge Press, 2016.</li>
+            <li>D. C. Lay, S. R. Lay and J. J. McDonald, <em>Linear Algebra and Its Applications</em>, 5th ed., Pearson, 2016, Section 1.6 (network flow).</li>
+            <li>G. Sewell, <em>Computational Methods of Linear Algebra</em>, 3rd ed., World Scientific Publishing, 2014.</li>
+            <li>A. Gilat, <em>MATLAB: An Introduction with Applications</em>, 6th ed., John Wiley &amp; Sons, 2017.</li>
+            <li>MathWorks, <em>MATLAB Documentation (<code>lu</code>, <code>chol</code>, <code>eig</code>, <code>cond</code>, <code>rank</code>, <code>norm</code>)</em>, <span class="mono">mathworks.com/help/matlab/</span>.</li>
+          </ol>
+        </div>
+
+        <!-- Section E: Discussion Questions (the station ends here) -->
+        <h3 class="sec-title">E. Discussion Questions</h3>
+        <div class="sub-grid-2">
+          <div class="info-box">
+            <h4>1. Where can the sensor go?</h4>
+            <p>You can move the single sensor to any road. Which roads would make the 7&times;7 system singular, and why?</p>
+            <details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:600;">Show discussion notes</summary>
+              <p style="margin-top:6px;">x<sub>1</sub>, x<sub>3</sub> or x<sub>5</sub>. The route split already fixes these: x<sub>1</sub> = &alpha;Q and x<sub>5</sub> = x<sub>3</sub> = (1&minus;&alpha;)Q. A sensor there adds no new information, so rank(A) = 6. On x<sub>2</sub>, x<sub>4</sub>, x<sub>6</sub> or x<sub>7</sub>, rank(A) = 7.</p>
+            </details>
+          </div>
+          <div class="info-box">
+            <h4>2. Can Jacobi be rescued at &alpha; = 0.40?</h4>
+            <p>The flows are feasible, but Jacobi diverges. What could you change without changing the traffic itself?</p>
+            <details style="margin-top:8px;"><summary style="cursor:pointer;font-weight:600;">Show discussion notes</summary>
+              <p style="margin-top:6px;">The equation order. Swapping rows 1 and 5 of A<sub>ord</sub> changes &rho;(T<sub>J</sub>) from &radic;((1&minus;&alpha;)/&alpha;) = 1.225 to &radic;(&alpha;/(1&minus;&alpha;)) = 0.816, so Jacobi converges to the same flows. The 0.50 threshold belongs to the equation order, not to the traffic. PA = LU is another option.</p>
+            </details>
+          </div>
+        </div>
+
+      </div>
+    </section>
+
+  </main>
+
+  <!-- ==================== FOOTER ==================== -->
+  <footer>
+    <div class="footer-inner">
+      <div>ITU MAT263E Computational Linear Algebra &bull; Group 3 Learning Station (v5)</div>
+      <div class="mono">Model &rarr; Compute &rarr; Verify &rarr; Compare &rarr; Interpret</div>
+    </div>
+  </footer>
+
+  <script>
+    // =========================================================================
+    // 1. MODEL METADATA & 5 PRESET SCENARIOS
+    // =========================================================================
+    const ROADS = [
+      { id: 'x1', seg: 'A1 ↔ A2', type: 'Main Blvd (↔)', cap: 750, oneWay: false, meta: '300m/1.5m' },
+      { id: 'x2', seg: 'A2 ↔ A3', type: 'Sensor s (↔)', cap: 750, oneWay: false, meta: '300m/1.5m' },
+      { id: 'x3', seg: 'B1 ↔ B2', type: 'Main Blvd (↔)', cap: 750, oneWay: false, meta: '300m/1.5m' },
+      { id: 'x4', seg: 'B2 ↔ B3', type: 'Main Blvd (↔)', cap: 750, oneWay: false, meta: '300m/1.5m' },
+      { id: 'x5', seg: 'A1 ↔ B1', type: 'Main Blvd (↕)', cap: 750, oneWay: false, meta: '250m/1.2m' },
+      { id: 'x6', seg: 'A2 → B2', type: 'One-Way (↓)',   cap: 300, oneWay: true,  meta: '250m/1.8m' },
+      { id: 'x7', seg: 'A3 ↔ B3', type: 'Main Blvd (↕)', cap: 750, oneWay: false, meta: '250m/1.2m' },
+    ];
+
+    const PRESETS = [
+      { id: 1, title: '1. Baseline', tag: 'Q=1000 α=0.60 s=450', Q: 1000, alpha: 0.60, S2: 450 },
+      { id: 2, title: '2. Side-Street Closure', tag: 'Q=1000 α=0.60 x6 removed', Q: 1000, alpha: 0.60, S2: 600 },
+      { id: 3, title: '3. Rush-Hour +30%', tag: 'Q=1300 α=0.60 s=585', Q: 1300, alpha: 0.60, S2: 585 },
+      { id: 4, title: '4. Inconsistent Sensor', tag: 'Q=1000 α=0.60 s=650', Q: 1000, alpha: 0.60, S2: 650 },
+      { id: 5, title: '5. Split Shift', tag: 'Q=1000 α=0.40 s=300', Q: 1000, alpha: 0.40, S2: 300 },
+    ];
+
+    let state = {
+      Q: 1000,
+      alpha: 0.60,
+      S2: 450,
+      activePreset: 1,
+      matrixView: 'ord',
+      activeChallenge: 1,
+    };
+
+    // =========================================================================
+    // 2. LINEAR ALGEBRA KERNELS (PA=LU, INVERSE/COND, JACOBI, GAUSS-SEIDEL)
+    // =========================================================================
+    function buildSystem(Q, alpha, S2, view = 'ord') {
+      if (view === 'raw') {
+        const A = [
+          [1, 0, 0, 0, 1, 0, 0],
+          [1, -1, 0, 0, 0, -1, 0],
+          [0, 1, 0, 0, 0, 0, -1],
+          [0, 0, -1, 0, 1, 0, 0],
+          [0, 0, 1, -1, 0, 1, 0],
+          [0, 1, 0, 0, 0, 0, 0],
+          [1 - alpha, 0, 0, 0, -alpha, 0, 0]
+        ];
+        const b = [Q, 0, 0, 0, 0, S2, 0];
+        const labels = ['Node A1', 'Node A2', 'Node A3', 'Node B1', 'Node B2', 'Sensor s', 'Route split'];
+        return { A, b, labels };
+      }
+      // Reordered form A_ord (nonzero diagonal)
+      const A = [
+        [1, 0, 0, 0, 1, 0, 0],
+        [0, 1, 0, 0, 0, 0, 0],
+        [0, 0, 1, 0, -1, 0, 0],
+        [0, 0, -1, 1, 0, -1, 0],
+        [-(1 - alpha), 0, 0, 0, alpha, 0, 0],
+        [-1, 1, 0, 0, 0, 1, 0],
+        [0, -1, 0, 0, 0, 0, 1]
+      ];
+      const b = [Q, S2, 0, 0, 0, 0, 0];
+      const labels = ['Node A1', 'Sensor s', 'Node B1', 'Node B2', 'Route split', 'Node A2', 'Node A3'];
+      return { A, b, labels };
+    }
+
+    // Road closure: x6 is removed, unknowns are [x1 x2 x3 x4 x5 x7], no sensor equation
+    function buildClosure(Q, alpha) {
+      const A = [
+        [1, 0, 0, 0, 1, 0],
+        [1, -1, 0, 0, 0, 0],
+        [0, 1, 0, 0, 0, -1],
+        [0, 0, -1, 0, 1, 0],
+        [0, 0, 1, -1, 0, 0],
+        [1 - alpha, 0, 0, 0, -alpha, 0]
+      ];
+      return { A, b: [Q, 0, 0, 0, 0, 0] };
+    }
+
+    // Separate direct method: Gaussian elimination with partial pivoting on [A | b]
+    function solveGEPP(A, b) {
+      const n = b.length;
+      const M = A.map((r, i) => [...r, b[i]]);
+      let swaps = 0;
+      for (let k = 0; k < n - 1; k++) {
+        let p = k;
+        for (let i = k + 1; i < n; i++) if (Math.abs(M[i][k]) > Math.abs(M[p][k])) p = i;
+        if (p !== k) { [M[k], M[p]] = [M[p], M[k]]; swaps++; }
+        for (let i = k + 1; i < n; i++) {
+          const f = M[i][k] / M[k][k];
+          for (let j = k; j <= n; j++) M[i][j] -= f * M[k][j];
+        }
+      }
+      const x = new Array(n).fill(0);
+      for (let i = n - 1; i >= 0; i--) {
+        let s = M[i][n];
+        for (let j = i + 1; j < n; j++) s -= M[i][j] * x[j];
+        x[i] = s / M[i][i];
+      }
+      return { x, swaps };
+    }
+
+    function matVec(A, x) {
+      return A.map(row => row.reduce((s, v, j) => s + v * x[j], 0));
+    }
+    function vecInf(v) {
+      return v.reduce((m, val) => Math.max(m, Math.abs(val)), 0);
+    }
+    function matInf(M) {
+      return M.reduce((m, row) => Math.max(m, row.reduce((s, v) => s + Math.abs(v), 0)), 0);
+    }
+
+    function factorPALU(A) {
+      const n = A.length;
+      const U = A.map(r => r.slice());
+      const L = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+      const P = Array.from({ length: n }, (_, i) => Array.from({ length: n }, (_, j) => (i === j ? 1 : 0)));
+      let swaps = 0;
+
+      for (let k = 0; k < n - 1; k++) {
+        let p = k, maxV = Math.abs(U[k][k]);
+        for (let i = k + 1; i < n; i++) {
+          if (Math.abs(U[i][k]) > maxV) { maxV = Math.abs(U[i][k]); p = i; }
+        }
+        if (p !== k) {
+          [U[k], U[p]] = [U[p], U[k]];
+          [P[k], P[p]] = [P[p], P[k]];
+          for (let j = 0; j < k; j++) [L[k][j], L[p][j]] = [L[p][j], L[k][j]];
+          swaps++;
+        }
+        if (Math.abs(U[k][k]) < 1e-14) continue;
+        for (let i = k + 1; i < n; i++) {
+          const f = U[i][k] / U[k][k];
+          L[i][k] = f;
+          U[i][k] = 0;
+          for (let j = k + 1; j < n; j++) U[i][j] -= f * U[k][j];
+        }
+      }
+
+      let det = swaps % 2 === 0 ? 1 : -1;
+      let rank = 0;
+      for (let i = 0; i < n; i++) {
+        det *= U[i][i];
+        if (Math.abs(U[i][i]) > 1e-12) rank++;
+      }
+
+      // ||PA - LU||_inf
+      const PA = Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, (_, j) => P[i].reduce((s, v, k) => s + v * A[k][j], 0))
+      );
+      const LU = Array.from({ length: n }, (_, i) =>
+        Array.from({ length: n }, (_, j) => L[i].reduce((s, v, k) => s + v * U[k][j], 0))
+      );
+      const luErr = matInf(PA.map((r, i) => r.map((v, j) => v - LU[i][j])));
+
+      return { P, L, U, det, rank, luErr };
+    }
+
+    function solveWithLU(P, L, U, b) {
+      const n = b.length;
+      const Pb = matVec(P, b);
+      const y = new Array(n).fill(0);
+      for (let i = 0; i < n; i++) {
+        let s = Pb[i];
+        for (let j = 0; j < i; j++) s -= L[i][j] * y[j];
+        y[i] = s;
+      }
+      const x = new Array(n).fill(0);
+      for (let i = n - 1; i >= 0; i--) {
+        let s = y[i];
+        for (let j = i + 1; j < n; j++) s -= U[i][j] * x[j];
+        x[i] = s / U[i][i];
+      }
+      return x;
+    }
+
+    function computeCondInf(A, P, L, U) {
+      const n = A.length;
+      const Ainv = Array.from({ length: n }, () => new Array(n).fill(0));
+      for (let col = 0; col < n; col++) {
+        const e = new Array(n).fill(0);
+        e[col] = 1;
+        const xCol = solveWithLU(P, L, U, e);
+        for (let row = 0; row < n; row++) Ainv[row][col] = xCol[row];
+      }
+      return matInf(A) * matInf(Ainv);
+    }
+
+    // Same stopping rule as the MATLAB script: step size AND residual below tol
+    function runIterative(A, b, xExact, method, tol = 1e-10, maxIter = 1000) {
+      const n = A.length;
+      let x = new Array(n).fill(0);
+      const errors = [vecInf(x.map((v, i) => v - xExact[i]))];
+      let converged = false;
+      let iters = maxIter;
+
+      for (let k = 1; k <= maxIter; k++) {
+        const xOld = x.slice();
+        const xNext = method === 'jacobi' ? new Array(n).fill(0) : x;
+        for (let i = 0; i < n; i++) {
+          let s = b[i];
+          for (let j = 0; j < n; j++) {
+            if (j !== i) s -= A[i][j] * (method === 'jacobi' ? x[j] : xNext[j]);
+          }
+          xNext[i] = s / A[i][i];
+        }
+        x = xNext;
+        const err = vecInf(x.map((v, i) => v - xExact[i]));
+        errors.push(isFinite(err) ? Math.min(err, 1e12) : 1e12);
+        const step = vecInf(x.map((v, i) => v - xOld[i]));
+        const resid = vecInf(matVec(A, x).map((v, i) => v - b[i]));
+        if (step < tol && resid < tol) {
+          converged = true;
+          iters = k;
+          break;
+        }
+        if (!isFinite(err) || err > 1e10) {
+          iters = k;
+          break;
+        }
+      }
+      return { errors, converged, iters };
+    }
+
+    // =========================================================================
+    // 3. UI RENDERING
+    // =========================================================================
+    function iterLabel(run, rho) {
+      if (run.converged) return `${run.iters} iters`;
+      if (Math.abs(rho - 1) < 1e-9) return 'Oscillates';
+      return rho > 1 ? 'Diverged' : 'Not converged at cap';
+    }
+
+    function getStatus(val, road) {
+      if (road.oneWay && val < -1e-9) {
+        return { key: 'neg', color: '#f43f5e', label: 'ONE-WAY VIOLATION', cls: 'st-neg' };
+      }
+      const util = (Math.abs(val) / road.cap) * 100;
+      if (util > 100.0001) return { key: 'over', color: '#ef4444', label: 'Congested', cls: 'st-over' };
+      if (util >= 85) return { key: 'warn', color: '#f59e0b', label: 'Near Cap', cls: 'st-warn' };
+      return { key: 'ok', color: '#10b981', label: 'Balanced', cls: 'st-ok' };
+    }
+
+    function updateAll() {
+      const { Q, alpha, S2 } = state;
+      document.getElementById('val-Q').textContent = Q;
+      document.getElementById('val-alpha').textContent = alpha.toFixed(2);
+      document.getElementById('val-S2').textContent = S2;
+
+      const { A, b } = buildSystem(Q, alpha, S2, 'ord');
+      const lu = factorPALU(A);
+      const x = solveWithLU(lu.P, lu.L, lu.U, b);
+      const resInf = vecInf(matVec(A, x).map((v, i) => v - b[i]));
+      const condInf = computeCondInf(A, lu.P, lu.L, lu.U);
+      const b3Err = Math.abs((x[3] + x[6]) - Q);
+
+      const jacobi = runIterative(A, b, x, 'jacobi');
+      const gs = runIterative(A, b, x, 'gs');
+      const rhoJ = Math.sqrt((1 - alpha) / alpha);
+      const rhoGS = (1 - alpha) / alpha;
+
+      // 1. Update SVG Network
+      document.getElementById('svg-Q-in').textContent = `Q: ${Q}`;
+      document.getElementById('svg-Q-out').textContent = `Q: ${Q}`;
+
+      let hasViolation = false, hasCongestion = false, hasNearCap = false;
+      x.forEach((val, idx) => {
+        const road = ROADS[idx];
+        const st = getStatus(val, road);
+        if (st.key === 'neg') hasViolation = true;
+        else if (st.key === 'over') hasCongestion = true;
+        else if (st.key === 'warn') hasNearCap = true;
+
+        const pathEl = document.getElementById(`path-${road.id}`);
+        const cardEl = document.getElementById(`card-${road.id}`);
+        const vEl = document.getElementById(`lbl-${road.id}-v`);
+        const uEl = document.getElementById(`lbl-${road.id}-u`);
+
+        const baseW = road.oneWay ? 3.2 : 4.2;
+        const w = Math.max(2.4, Math.min(9.5, baseW + (Math.abs(val) / road.cap) * 4.2));
+        pathEl.setAttribute('stroke', st.color);
+        pathEl.setAttribute('stroke-width', w.toFixed(1));
+        pathEl.setAttribute('marker-end', `url(#arr-${st.key})`);
+        if (!road.oneWay) pathEl.setAttribute('marker-start', `url(#arr-${st.key})`);
+
+        if (st.key === 'neg') {
+          pathEl.classList.add('pulse-violation');
+          pathEl.setAttribute('stroke-dasharray', '8,5');
+        } else {
+          pathEl.classList.remove('pulse-violation');
+          pathEl.removeAttribute('stroke-dasharray');
+        }
+
+        const util = (val / road.cap) * 100;
+        cardEl.setAttribute('stroke', st.color);
+        vEl.textContent = `${road.id}: ${val.toFixed(1)}`;
+        if (st.key === 'neg') {
+          uEl.textContent = `INVALID (< 0)!`;
+          uEl.setAttribute('fill', '#fda4af');
+        } else {
+          uEl.textContent = `${util.toFixed(1)}% | ${road.meta}`;
+          uEl.setAttribute('fill', st.key === 'ok' ? '#34d399' : st.key === 'warn' ? '#fbbf24' : '#fca5a5');
+        }
+      });
+
+      const dot6 = document.getElementById('dot-x6');
+      dot6.setAttribute('opacity', Math.abs(x[5]) < 1e-6 ? '0' : '0.9');
+
+      // Status Pill & Feasibility Banner
+      const pill = document.getElementById('svg-status-pill');
+      const fBanner = document.getElementById('feasibility-banner');
+      if (hasViolation) {
+        pill.className = 'status-pill st-neg';
+        pill.textContent = 'ONE-WAY VIOLATION (x6 < 0)';
+        fBanner.className = 'alert-banner alert-err';
+        fBanner.innerHTML = `<strong>Physical Infeasibility Warning!</strong> One-way inner street <strong>x<sub>6</sub> = ${x[5].toFixed(1)} veh/h &lt; 0</strong>. Although rank(A) = 7 guarantees a unique mathematical solution, sensor <em>s</em> = ${S2} exceeds &alpha;Q = ${(alpha * Q).toFixed(0)}. The inputs Q, &alpha;, <em>s</em> and the one-way rule cannot all be true; the sensor is one suspect, not the only one.`;
+      } else if (hasCongestion) {
+        pill.className = 'status-pill st-over';
+        pill.textContent = 'Congestion Detected (>100%)';
+        fBanner.className = 'alert-banner alert-err';
+        fBanner.innerHTML = `<strong>Capacity Exceeded:</strong> One or more corridors exceed 100% capacity. All flows are physically non-negative (x<sub>6</sub> = ${x[5].toFixed(1)} &ge; 0), but traffic demand Q = ${Q} veh/h requires route rebalancing or capacity expansion.`;
+      } else if (hasNearCap) {
+        pill.className = 'status-pill st-warn';
+        pill.textContent = 'Near Capacity (85–100%)';
+        fBanner.className = 'alert-banner alert-warn';
+        fBanner.innerHTML = `<strong>Feasible &amp; High Load:</strong> All 7 segments satisfy physical constraints (x<sub>6</sub> = ${x[5].toFixed(1)} &ge; 0), with some boulevards operating between 85% and 100% capacity.`;
+      } else {
+        pill.className = 'status-pill st-ok';
+        pill.textContent = 'All Links Balanced (<85%)';
+        fBanner.className = 'alert-banner alert-ok';
+        fBanner.innerHTML = `<strong>Physically Feasible &amp; Balanced:</strong> All 7 segments operate below 85% capacity and satisfy one-way directionality (x<sub>6</sub> = ${x[5].toFixed(1)} &ge; 0).`;
+      }
+
+      // 2. Flow Summary Table
+      document.getElementById('flow-tbody').innerHTML = x.map((val, idx) => {
+        const r = ROADS[idx];
+        const st = getStatus(val, r);
+        const util = (val / r.cap) * 100;
+        const barW = Math.max(0, Math.min(100, Math.abs(util)));
+        return `
+          <tr>
+            <td class="mono" style="font-weight:700;color:var(--navy-900);">${r.id} <span style="color:var(--slate-400);font-weight:400;">${r.seg}</span></td>
+            <td style="color:var(--slate-600);">${r.type}</td>
+            <td class="num" style="color:${st.key === 'neg' ? '#be123c' : 'var(--slate-800)'};">${val.toFixed(1)}</td>
+            <td class="num" style="color:var(--slate-500);">${r.cap}</td>
+            <td>
+              <div class="util-bar-bg"><div class="util-bar-fill" style="width:${barW}%;background:${st.color};"></div></div>
+              <span class="mono" style="font-size:11px;margin-left:4px;">${util.toFixed(0)}%</span>
+            </td>
+            <td style="text-align:right;"><span class="status-pill ${st.cls}">${st.label}</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      // 3. Tab 1 Verification Metrics & Matrix
+      document.getElementById('m-res').textContent = resInf.toExponential(2);
+      document.getElementById('m-lu').textContent = lu.luErr.toExponential(2);
+      const raw = buildSystem(Q, alpha, S2, 'raw');
+      const ge = solveGEPP(raw.A, raw.b);
+      const geRes = vecInf(matVec(raw.A, ge.x).map((v, i) => v - raw.b[i]));
+      document.getElementById('m-ge').textContent = vecInf(ge.x.map((v, i) => v - x[i])).toExponential(2);
+      document.getElementById('m-ge-note').innerHTML = `on [A<sub>raw</sub> | b]: ${ge.swaps} swaps, residual ${geRes.toExponential(2)}`;
+      document.getElementById('m-rank-det').textContent = `${lu.rank} | ${lu.det.toFixed(4)}`;
+      document.getElementById('m-cond').textContent = condInf.toFixed(2);
+      document.getElementById('m-b3').textContent = b3Err.toExponential(2);
+      renderMatrix();
+
+      // 4. Tab 2 Iterative Comparison
+      document.getElementById('m-rho-j').textContent = rhoJ.toFixed(4);
+      document.getElementById('m-rho-gs').textContent = rhoGS.toFixed(4);
+      const jLabel = iterLabel(jacobi, rhoJ), gLabel = iterLabel(gs, rhoGS);
+      document.getElementById('m-it-j').textContent = jLabel;
+      document.getElementById('m-it-gs').textContent = gLabel;
+      state.last = { x, resInf, rhoJ, rhoGS, jLabel, gLabel };
+
+      const iBanner = document.getElementById('iter-banner');
+      if (alpha > 0.50001) {
+        iBanner.className = 'alert-banner alert-ok';
+        iBanner.innerHTML = `<strong>Convergent Regime (&alpha; = ${alpha.toFixed(2)} &gt; 0.50):</strong> Both &rho;(T<sub>J</sub>) = ${rhoJ.toFixed(4)} &lt; 1 and &rho;(T<sub>GS</sub>) = ${rhoGS.toFixed(4)} &lt; 1. Gauss-Seidel converges ~2&times; faster than Jacobi because &rho;(T<sub>GS</sub>) = &rho;(T<sub>J</sub>)<sup>2</sup>&mdash;even though A<sub>ord</sub> is <em>not</em> strictly diagonally dominant!`;
+      } else if (Math.abs(alpha - 0.5) <= 1e-5) {
+        iBanner.className = 'alert-banner alert-warn';
+        iBanner.innerHTML = `<strong>Borderline Regime (&alpha; = 0.50):</strong> &rho;(T<sub>J</sub>) = &rho;(T<sub>GS</sub>) = 1.0000. Iterative methods oscillate indefinitely without converging, whereas PA = LU solves cleanly in O(n<sup>3</sup>).`;
+      } else {
+        iBanner.className = 'alert-banner alert-err';
+        iBanner.innerHTML = `<strong>Divergent Regime (&alpha; = ${alpha.toFixed(2)} &lt; 0.50):</strong> &rho;(T<sub>J</sub>) = ${rhoJ.toFixed(4)} &gt; 1 and &rho;(T<sub>GS</sub>) = ${rhoGS.toFixed(4)} &gt; 1. Both Jacobi and Gauss-Seidel diverge exponentially, while PA = LU still finds the exact solution with ||Ax &minus; b||<sub>&infin;</sub> = ${resInf.toExponential(2)}.`;
+      }
+
+      drawConvergenceSVG(jacobi.errors, gs.errors);
+    }
+
+    function renderMatrix() {
+      const { A, b, labels } = buildSystem(state.Q, state.alpha, state.S2, state.matrixView);
+      let html = `<thead><tr><th style="text-align:left;">Eq.</th><th>x1</th><th>x2</th><th>x3</th><th>x4</th><th>x5</th><th>x6</th><th>x7</th><th class="cell-b">b</th></tr></thead><tbody>`;
+      for (let i = 0; i < 7; i++) {
+        html += `<tr><td class="eq-lbl">${labels[i]}</td>`;
+        for (let j = 0; j < 7; j++) {
+          const v = A[i][j];
+          const isDiag = i === j;
+          let cls = '';
+          if (isDiag && Math.abs(v) < 1e-12) cls = 'cell-zero-diag';
+          else if (isDiag) cls = 'cell-diag';
+          else if (Math.abs(v) < 1e-12) cls = 'cell-zero';
+          const txt = Number.isInteger(v) ? v : v.toFixed(2);
+          html += `<td class="${cls}">${txt}</td>`;
+        }
+        html += `<td class="cell-b">${b[i]}</td></tr>`;
+      }
+      html += `</tbody>`;
+      document.getElementById('matrix-table').innerHTML = html;
+
+      document.getElementById('matrix-note').innerHTML = state.matrixView === 'ord'
+        ? `<strong style="color:var(--emerald-600);">Reordered System (A<sub>ord</sub>):</strong> Diagonal entries are [1, 1, 1, 1, &alpha;, 1, 1] &mdash; all nonzero, enabling Jacobi and Gauss-Seidel iteration.`
+        : `<strong style="color:var(--red-600);">Raw Node-First System (A<sub>raw</sub>):</strong> Highlighted in red are <strong>5 zero diagonal entries</strong> (rows 3&ndash;7). Jacobi/GS divide by zero at once, and naive Gaussian elimination meets a zero pivot at step 3.`;
+    }
+
+    function drawConvergenceSVG(errJ, errGS) {
+      const svg = document.getElementById('conv-svg');
+      const W = 760, H = 240;
+      const pad = { top: 18, right: 20, bottom: 32, left: 54 };
+      const pW = W - pad.left - pad.right;
+      const pH = H - pad.top - pad.bottom;
+
+      const minY = -11, maxY = 5;
+      const maxK = Math.max(20, Math.min(300, Math.max(errJ.length, errGS.length) - 1));
+      const mx = k => pad.left + (k / maxK) * pW;
+      const my = lg => pad.top + ((maxY - Math.max(minY, Math.min(maxY, lg))) / (maxY - minY)) * pH;
+
+      let out = '';
+      // Grid & Y labels
+      for (let yv = -10; yv <= 4; yv += 2) {
+        const y = my(yv);
+        out += `<line x1="${pad.left}" y1="${y}" x2="${W - pad.right}" y2="${y}" stroke="#e2e8f0" stroke-width="1"/>`;
+        out += `<text x="${pad.left - 8}" y="${y + 4}" text-anchor="end" fill="#64748b" font-family="monospace" font-size="10">10^${yv}</text>`;
+      }
+      // Tolerance line 1e-10
+      const yTol = my(-10);
+      out += `<line x1="${pad.left}" y1="${yTol}" x2="${W - pad.right}" y2="${yTol}" stroke="#64748b" stroke-width="1.2" stroke-dasharray="5,4"/>`;
+
+      // X labels
+      const stepK = maxK <= 30 ? 5 : maxK <= 60 ? 10 : maxK <= 160 ? 20 : 50;
+      for (let k = 0; k <= maxK; k += stepK) {
+        const x = mx(k);
+        out += `<text x="${x}" y="${H - 10}" text-anchor="middle" fill="#64748b" font-family="monospace" font-size="10">${k}</text>`;
+      }
+
+      const buildPts = arr => {
+        const pts = [];
+        for (let k = 0; k < arr.length && k <= maxK; k++) {
+          const v = arr[k];
+          const lg = v <= 1e-16 ? -16 : Math.log10(v);
+          pts.push(`${mx(k).toFixed(1)},${my(lg).toFixed(1)}`);
+          if (lg >= maxY) break;
+        }
+        return pts.join(' ');
+      };
+
+      out += `<polyline fill="none" stroke="#2563eb" stroke-width="2.4" points="${buildPts(errJ)}" />`;
+      out += `<polyline fill="none" stroke="#059669" stroke-width="2.4" points="${buildPts(errGS)}" />`;
+      svg.innerHTML = out;
+    }
+
+    // =========================================================================
+    // 4. HANDS-ON ACTIVITY (P -> C -> C -> I) & QUICK QUIZ
+    // =========================================================================
+    const CHALLENGES = {
+      1: {
+        title: 'Challenge 1: Side-Street Closure (x6 removed)',
+        desc: 'Starting from Baseline (Q=1000, α=0.60, s=450), the inner one-way street x6 is closed. We remove x6 from the network, so the five node equations and the route split form a 6×6 system for the other six roads. Predict which Main Boulevard loses 150 veh/h:',
+        options: [
+          { id: 'a', text: 'Boulevard x1 (A1 ↔ A2) drops by 150 veh/h.' },
+          { id: 'b', text: 'Boulevard x4 (B2 ↔ B3) drops by 150 veh/h.' },
+          { id: 'c', text: 'Boulevard x5 (A1 ↔ B1) drops by 150 veh/h.' }
+        ],
+        correct: 'b',
+        presetId: 2,
+        interpret: 'Closing x6 stops the 150 veh/h that went from A2 down to B2. That traffic must continue east along x2 (450 → 600) and south along x7 (450 → 600) to reach B3. B2 loses its 150 veh/h inflow from x6, so x4 drops from 550 to 400 veh/h. The roads x1, x3 and x5 do not change, because they depend only on Q and α. The 6×6 system has full rank without a sensor, so x2 = 600 is a result: it is the reading we expect from the sensor while the street is closed.'
+      },
+      2: {
+        title: 'Challenge 2: Inconsistent Sensor (s = 650 veh/h)',
+        desc: 'Suppose the loop sensor reports s = 650 veh/h while Q = 1000 and α = 0.60. Does full rank (rank(A) = 7, det(A) = 1) guarantee a physically valid traffic flow on one-way street x6?',
+        options: [
+          { id: 'a', text: 'Yes — a nonsingular matrix always produces physically valid non-negative flows.' },
+          { id: 'b', text: 'No — the matrix becomes singular (det(A) = 0) when s = 650.' },
+          { id: 'c', text: 'No — PA=LU still finds a unique mathematical solution, but it can break the one-way rule x6 ≥ 0.' }
+        ],
+        correct: 'c',
+        presetId: 4,
+        interpret: 'A depends only on α, not on s, so det(A) = 1 and rank(A) = 7 are unchanged. However, x6 = αQ − s = 600 − 650 = −50 veh/h, so a unique solution is not always a physical one. The result does not prove that the sensor is faulty: it shows that Q, α, s and the one-way rule conflict. For example, α ≥ 0.65 would also make s = 650 feasible.'
+      },
+      3: {
+        title: 'Challenge 3: Route-Split Shift (α = 0.40)',
+        desc: 'When drivers shift toward the southern corridor so α drops from 0.60 to 0.40 (with Q=1000, s=300), what happens to PA=LU compared to Jacobi & Gauss-Seidel on A_ord?',
+        options: [
+          { id: 'a', text: 'Both PA=LU and iterative methods converge faster.' },
+          { id: 'b', text: 'PA=LU still solves cleanly (det(A) = 1), but Jacobi & Gauss-Seidel both diverge.' },
+          { id: 'c', text: 'PA=LU fails because α < 0.50 makes A singular.' }
+        ],
+        correct: 'b',
+        presetId: 5,
+        interpret: 'At α = 0.40, all 7 flows are physically positive (x6 = 100 ≥ 0), yet ρ(T_J) = √(0.60/0.40) ≈ 1.2247 > 1 and ρ(T_GS) = 1.5000 > 1. Both iterative methods diverge for this equation order, so the spectral radius must be checked before using them. Swapping rows 1 and 5 would make them converge without changing the traffic.'
+      }
+    };
+
+    const QUIZ = [
+      {
+        q: '1. Why is Node B3 (x4 + x7 = Q) omitted from the 7×7 linear system Ax = b?',
+        opts: [
+          'Because B3 is a destination node with zero traffic.',
+          'Because it is a linear combination of the other 5 node equations (linearly dependent).',
+          'Because including it would make the matrix symmetric.'
+        ],
+        ans: 1,
+        fb: 'Correct! The signed combination A1 − A2 − A3 − B1 − B2 gives x4 + x7 = Q, so B3 is linearly dependent. We keep it only as a redundant consistency check.'
+      },
+      {
+        q: '2. Why is Cholesky factorization NOT applicable to our traffic flow matrix A?',
+        opts: [
+          'Because A is non-symmetric (A ≠ A^T) and therefore not Symmetric Positive Definite (SPD).',
+          'Because det(A) = 1 is too small for Cholesky.',
+          'Because Cholesky only works for 3×3 matrices.'
+        ],
+        ans: 0,
+        fb: 'Correct! Cholesky requires A to be symmetric and positive definite. Directed network incidence/route-balance matrices are non-symmetric.'
+      },
+      {
+        q: '3. During a Rush-Hour Surge (+30% inflow Q), why is PA = LU computationally advantageous?',
+        opts: [
+          'It changes the spectral radius so Jacobi converges in 1 step.',
+          'Since A(α) is unchanged, existing P, L, U factors are reused to solve for the new b in O(n²) operations.',
+          'It automatically prevents roads from exceeding capacity.'
+        ],
+        ans: 1,
+        fb: 'Correct! Factoring A once costs O(n³); solving for any new demand vector b using the stored L and U takes only O(n²).'
+      }
+    ];
+
+    function renderChallenge(id) {
+      const c = CHALLENGES[id];
+      document.getElementById('challenge-body').innerHTML = `
+        <h3 style="font-size:15px;color:var(--navy-900);margin-bottom:6px;">${c.title}</h3>
+        <p style="font-size:13px;color:var(--slate-700);margin-bottom:12px;">${c.desc}</p>
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--blue-600);margin-bottom:8px;">Step 1: Predict</div>
+        ${c.options.map(o => `
+          <label class="radio-opt">
+            <input type="radio" name="chal-opt" value="${o.id}" style="margin-top:3px;" />
+            <span>${o.text}</span>
+          </label>
+        `).join('')}
+        <div style="margin-top:12px;">
+          <button class="btn-primary" id="chal-run" onclick="runChallenge(${id})">Step 2: Lock Prediction &amp; Compute &rarr;</button>
+        </div>
+        <div id="chal-result" style="display:none;margin-top:14px;"></div>
+      `;
+    }
+
+    function runChallenge(id) {
+      const c = CHALLENGES[id];
+      const sel = document.querySelector('input[name="chal-opt"]:checked');
+      const resBox = document.getElementById('chal-result');
+      if (!sel) {
+        resBox.style.display = 'block';
+        resBox.className = 'alert-banner alert-warn';
+        resBox.innerHTML = '<strong>Prediction Required:</strong> Select an option before running the model.';
+        return;
+      }
+      document.querySelectorAll('input[name="chal-opt"]').forEach(r => { r.disabled = true; });
+      document.getElementById('chal-run').disabled = true;
+      document.getElementById('chal-run').style.opacity = '0.5';
+
+      applyPreset(1);
+      const before = state.last;
+      applyPreset(c.presetId);
+      const after = state.last;
+      let closureNote = '';
+      if (id === 1) {
+        // Solve the real 6x6 closure network and compare it with the flows shown
+        const cl = buildClosure(state.Q, state.alpha);
+        const f = factorPALU(cl.A);
+        const y = solveWithLU(f.P, f.L, f.U, cl.b);
+        const diff = vecInf([...y.slice(0, 5), 0, y[5]].map((v, i) => v - after.x[i]));
+        closureNote = `<p style="font-size:12px;color:var(--slate-600);margin-top:8px;">6&times;6 network without x<sub>6</sub>: rank ${f.rank}, x<sub>2</sub> = ${y[1].toFixed(0)} (expected sensor reading). Largest difference from the flows above: ${diff.toExponential(2)}.</p>`;
+      }
+      const row = (name, r) => `<tr><td>${name}</td>${r.x.map(v => `<td class="num">${v.toFixed(0)}</td>`).join('')}<td>${r.jLabel}</td><td>${r.gLabel}</td></tr>`;
+      resBox.style.display = 'block';
+      resBox.className = '';
+      resBox.innerHTML = `
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--blue-600);margin-bottom:6px;">Step 3: Compare</div>
+        <div class="table-wrap" style="background:#fff;border:1px solid var(--slate-200);border-radius:10px;padding:6px;">
+          <table class="keep-case">
+            <thead><tr><th>Flows (veh/h)</th>${ROADS.map(r => `<th style="text-align:right;">${r.id}</th>`).join('')}<th>Jacobi</th><th>Gauss-Seidel</th></tr></thead>
+            <tbody>${row('Baseline', before)}${row('This scenario', after)}</tbody>
+          </table>
+        </div>
+        ${closureNote}
+        <div style="font-size:11px;font-weight:700;text-transform:uppercase;color:var(--blue-600);margin:14px 0 6px;">Step 4: Interpret</div>
+        <label for="chal-text" style="font-size:13px;color:var(--slate-700);">Did the numbers support your prediction? Explain why in one sentence.</label>
+        <textarea id="chal-text" rows="3" style="width:100%;margin-top:6px;padding:9px 11px;border:1px solid var(--slate-300);border-radius:10px;font:13px var(--font-sans);"></textarea>
+        <button class="btn-primary" style="margin-top:8px;" onclick="revealChallenge(${id}, '${sel.value}')">Compare with Our Interpretation</button>
+        <div id="chal-reveal" style="display:none;margin-top:12px;"></div>
+      `;
+    }
+
+    function revealChallenge(id, choice) {
+      const c = CHALLENGES[id];
+      const box = document.getElementById('chal-reveal');
+      box.style.display = 'block';
+      if (document.getElementById('chal-text').value.trim().length < 20) {
+        box.className = 'alert-banner alert-warn';
+        box.innerHTML = '<strong>Your turn first:</strong> Write one full sentence before opening our interpretation.';
+        return;
+      }
+      const ok = choice === c.correct;
+      box.className = ok ? 'alert-banner alert-ok' : 'alert-banner alert-err';
+      box.innerHTML = `
+        <div style="font-weight:700;margin-bottom:4px;">${ok ? '✓ Your prediction was correct.' : '✗ Your prediction did not match the result.'}</div>
+        <div><strong>Our interpretation:</strong> ${c.interpret}</div>
+      `;
+    }
+
+    // Exit check: answers are computed by the solver, not typed in by hand
+    const EXIT_CASES = [
+      { Q: 1000, alpha: 0.70, S2: 500 },
+      { Q: 1000, alpha: 0.55, S2: 600 },
+      { Q: 1000, alpha: 0.45, S2: 350 },
+      { Q: 800,  alpha: 0.35, S2: 350 },
+    ];
+
+    function renderExit() {
+      const sel = (id, label, opts) => `<select id="${id}" aria-label="${label}" style="padding:5px;border:1px solid var(--slate-300);border-radius:6px;font-size:12px;"><option value="">Choose…</option>${opts.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select>`;
+      document.getElementById('exit-tbody').innerHTML = EXIT_CASES.map((c, i) => `
+        <tr>
+          <td><strong>${i + 1}</strong></td><td class="mono">${c.Q}</td><td class="mono">${c.alpha.toFixed(2)}</td><td class="mono">${c.S2}</td>
+          <td><input id="ex-x6-${i}" type="number" aria-label="x6 for case ${i + 1}" style="width:80px;padding:5px;border:1px solid var(--slate-300);border-radius:6px;font-family:var(--font-mono);" /></td>
+          <td>${sel(`ex-f-${i}`, `One-way rule for case ${i + 1}`, [['yes', 'Satisfied'], ['no', 'Violated']])}</td>
+          <td>${sel(`ex-c-${i}`, `Jacobi for case ${i + 1}`, [['yes', 'Converges'], ['no', 'Diverges']])}</td>
+          <td id="ex-r-${i}">—</td>
+        </tr>`).join('');
+    }
+
+    function checkExit() {
+      let score = 0;
+      EXIT_CASES.forEach((c, i) => {
+        const { A, b } = buildSystem(c.Q, c.alpha, c.S2, 'ord');
+        const f = factorPALU(A);
+        const x = solveWithLU(f.P, f.L, f.U, b);
+        const conv = runIterative(A, b, x, 'jacobi').converged;
+        const x6In = parseFloat(document.getElementById(`ex-x6-${i}`).value);
+        const okX = Math.abs(x6In - x[5]) < 0.5;
+        const okF = document.getElementById(`ex-f-${i}`).value === (x[5] >= -1e-9 ? 'yes' : 'no');
+        const okC = document.getElementById(`ex-c-${i}`).value === (conv ? 'yes' : 'no');
+        const wrong = [!okX && 'x6', !okF && 'one-way rule', !okC && 'Jacobi'].filter(Boolean);
+        if (!wrong.length) score++;
+        document.getElementById(`ex-r-${i}`).innerHTML = wrong.length
+          ? `<span class="status-pill st-over">Check: ${wrong.join(', ')}</span>`
+          : '<span class="status-pill st-ok">Correct</span>';
+      });
+      const box = document.getElementById('exit-result');
+      box.style.display = 'block';
+      const resOk = document.getElementById('ex-res').checked;
+      box.className = score >= 3 && resOk ? 'alert-banner alert-ok' : 'alert-banner alert-warn';
+      box.innerHTML = `<strong>${score} of 4 correct.</strong> ${score < 3 ? 'You need 3 of 4. Review the marked answers and try again.' : resOk ? 'Residual confirmed. Learning Outcome met.' : 'One step left: check the residual in Tab 1, tick the box, and press the button again.'}`;
+    }
+
+    function selectChallenge(id) {
+      state.activeChallenge = id;
+      [1, 2, 3].forEach(n => {
+        document.getElementById(`cbtn-${n}`).classList.toggle('active', n === id);
+      });
+      applyPreset(1);
+      renderChallenge(id);
+    }
+
+    function renderQuiz() {
+      document.getElementById('quiz-container').innerHTML = QUIZ.map((item, idx) => `
+        <div class="concept-card" style="background:#fff;">
+          <strong style="margin-bottom:8px;">${item.q}</strong>
+          ${item.opts.map((opt, oi) => `
+            <label class="radio-opt" style="padding:7px 10px;font-size:12.5px;">
+              <input type="radio" name="q-${idx}" value="${oi}" onchange="checkQuiz(${idx}, ${oi})" />
+              <span>${opt}</span>
+            </label>
+          `).join('')}
+          <div id="q-fb-${idx}" style="display:none;margin-top:6px;font-size:12px;"></div>
+        </div>
+      `).join('');
+    }
+
+    function checkQuiz(qIdx, choice) {
+      const item = QUIZ[qIdx];
+      const fb = document.getElementById(`q-fb-${qIdx}`);
+      fb.style.display = 'block';
+      if (choice === item.ans) {
+        fb.className = 'alert-banner alert-ok';
+        fb.style.marginBottom = '0';
+        fb.innerHTML = `<strong>✓</strong> ${item.fb}`;
+      } else {
+        fb.className = 'alert-banner alert-err';
+        fb.style.marginBottom = '0';
+        fb.innerHTML = `<strong>✗ Not quite.</strong> Try again or review Tab 1 &amp; Tab 2.`;
+      }
+    }
+
+    // =========================================================================
+    // 5. CONTROLS & INITIALIZATION
+    // =========================================================================
+    function renderPresets() {
+      document.getElementById('preset-grid').innerHTML = PRESETS.map(p => `
+        <button class="preset-btn ${state.activePreset === p.id ? 'active' : ''}" onclick="applyPreset(${p.id})">
+          <span class="p-title">${p.title}</span>
+          <span class="p-tag">${p.tag}</span>
+        </button>
+      `).join('');
+    }
+
+    function applyPreset(id) {
+      const p = PRESETS.find(item => item.id === id);
+      if (!p) return;
+      state.Q = p.Q; state.alpha = p.alpha; state.S2 = p.S2; state.activePreset = p.id;
+      document.getElementById('sl-Q').value = p.Q;
+      document.getElementById('sl-alpha').value = p.alpha;
+      document.getElementById('sl-S2').value = p.S2;
+      renderPresets();
+      updateAll();
+    }
+
+    function switchTab(tabId) {
+      document.querySelectorAll('.tab-btn').forEach(b => b.classList.toggle('active', b.dataset.tab === tabId));
+      document.querySelectorAll('.tab-panel').forEach(p => p.classList.toggle('active', p.id === tabId));
+    }
+
+    function setMatrixView(v) {
+      state.matrixView = v;
+      document.getElementById('btn-mat-ord').classList.toggle('active', v === 'ord');
+      document.getElementById('btn-mat-raw').classList.toggle('active', v === 'raw');
+      renderMatrix();
+    }
+
+    function toggleLO() {
+      document.getElementById('lo-strip').classList.toggle('open');
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      ['Q', 'alpha', 'S2'].forEach(k => {
+        document.getElementById(`sl-${k}`).addEventListener('input', e => {
+          state[k] = parseFloat(e.target.value);
+          state.activePreset = null;
+          renderPresets();
+          updateAll();
+        });
+      });
+      renderPresets();
+      renderChallenge(1);
+      renderQuiz();
+      renderExit();
+      updateAll();
+    });
+  </script>
+</body>
+</html>
